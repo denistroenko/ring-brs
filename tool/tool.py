@@ -44,6 +44,19 @@ def set_config():
         """
         core.settings.fill_defaults(config)
 
+        additional_settings = [
+            # [run] section
+            ('run', 'period', 'no'),              # OLD. Режим period: yes|no
+            ('run', 'mode', 'none'),              # Run mode
+            ('run', 'file_number', '0'),          # Номер файла (аргумент режимов)
+            ('run', 'config_file', '/etc/ring-br-system/tool/config/default'),    # файл конфигурации
+            ('run', 'export_config_file', '/etc/ring-br-system/tool/config/exp_default'),  # файл экспорта конфигурации
+            ('run', 'print_all_settings', 'no'),  # Флаг "Печатать все настройки"
+        ]
+        for section, setting, value in additional_settings:
+            config.set(section, setting, value)
+
+
     def load_settings_from_file():
         """
         load settings from config file

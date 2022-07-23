@@ -4,14 +4,6 @@ Global ring core settings module
 
 # Default config settings
 config_defaults = [
-    # [run] section
-    ('run', 'period', 'no'),              # OLD. Режим period: yes|no
-    ('run', 'mode', 'none'),              # Run mode
-    ('run', 'file_number', '0'),          # Номер файла (аргумент режимов)
-    ('run', 'config_file', '/etc/ring-br-system/tool/config/default'),    # файл конфигурации
-    ('run', 'export_config_file', '/etc/ring-br-system/tool/config/exp_default'),  # файл экспорта конфигурации
-    ('run', 'print_all_settings', 'no'),  # Флаг "Печатать все настройки"
-
     # Ring (folder of buckup files)
     ('ring', 'name', 'Ring archive folder'),
     ('ring', 'dir', '/mnt/ring/'),
