@@ -5,12 +5,13 @@ usage:
 from args_parser import parser
 """
 
-__version__ = '0.0.0'
 
 
 import sys
 sys.path.append('..')
 import argparse
+from tool import __version__ as tool_version
+from core import __version__ as ring_version
 
 
 # Global parcer object
@@ -60,7 +61,8 @@ def configure(parser: object) -> None:
     parser.add_argument('-V',
                         '--version',
                         action='version',
-                        version='version: %s' %__version__,
+                        version='ring tool/core version: {}/{}'.format(
+                                tool_version, ring_version)
                         )
 
     # Subparsers (MODES)
@@ -188,6 +190,7 @@ def configure(parser: object) -> None:
                                 help='start file number for cut-bad mode',
                                 )
 
+
 def print_parsed_args():
     """
     This test function print parse_args
@@ -195,16 +198,5 @@ def print_parsed_args():
     print(parser.parse_args())
 
 
-def main():
-    """
-    This is main function print message about this modile.
-    This module is not intended to run as an entry point
-    (if __name__ = '__main__').
-    """
-    print('args_parser module is not intended to run as an entry point.')
-
-
-if __name__ == '__main__':
-    main()
-else:
+if __name__ != '__main__':
     configure(parser)

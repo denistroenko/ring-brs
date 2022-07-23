@@ -1,10 +1,22 @@
+__version__ = '0.0.1'
+
+
 import datetime
 import time
 import os
 import sys
 import zipfile
 import logging
+
 from baseapplib import human_space, Console, configure_logger, get_script_dir
+
+from . import baseapplib
+from . import config
+from . import core
+from . import sender
+from . import settings
+from . import fs
+from . import mounter
 
 
 # Global

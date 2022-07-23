@@ -2,7 +2,7 @@ __version__ = '0.1.0'
 
 
 from baseapplib import get_script_dir
-APP_DIR = get_script_dir(False)         # path to app dir
+APP_DIR = get_script_dir(follow_symlinks=False)         # path to app dir
 import sys
 sys.path.append(f'{APP_DIR}..')
 
@@ -14,19 +14,16 @@ import sh
 import os
 import logging
 from datetime import datetime
-from baseapplib import human_space, configure_logger
-from baseapplib import EmailSender, HtmlLetter, Console
-from ring.ring import Ring as Ring
-import config
-import default_config
-import args_parser
 
+import args_parser
+import core
+from core.baseapplib import human_space, configure_logger
+from core.baseapplib import EmailSender, HtmlLetter, Console
 
 # GLOBAL
-
 console = Console()                     # console object
-config = config.Config()                # global config
-ring = Ring()                           # ring object
+config = core.config.Config()           # global config
+ring = core.Ring()                 # ring object
 letter = HtmlLetter()                   # letter object
 email_sender = EmailSender()            # email_sender object
 
@@ -45,7 +42,7 @@ def set_config():
         """
         load defaults settings
         """
-        default_config.fill(config)
+        core.settings.fill_defaults(config)
 
     def load_settings_from_file():
         """
@@ -221,7 +218,6 @@ def configure_letter_head():
                   )
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def print_error(error: str, stop_program: bool = False):
     global letter
     global email_sender
@@ -263,7 +259,6 @@ def print_error(error: str, stop_program: bool = False):
     return ok
 
 
-# ПЕРЕДЕЛАТЬ:   clean & pep8
 def print_file_line(number,
                     year, month, day, time, age, file_name, file_size,
                     difference, show_plus_space: bool,
@@ -307,7 +302,6 @@ def print_file_line(number,
     print(line)
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def show_mode():
     logger.debug('Запуск режима: show')
     ok = True
@@ -491,7 +485,6 @@ def show_mode():
     sys.exit()
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def send_emails(subject: str = ''):
     global config
     global letter
@@ -582,7 +575,6 @@ def send_emails(subject: str = ''):
         # END TEST
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def show_content_zip_file(file_index: int = -1):
     """
     Выводит на экран содержимое zip-архива.
@@ -619,7 +611,6 @@ def test_zip_file(file_index: int=-1):
         print_error(test_result, stop_program=False)
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def cut_bad_mode():
     global ring
     total_deleted_files = 0
@@ -665,7 +656,6 @@ def load_ring_files():
                     )
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def create_new_archive():
     console.print_title('ARCHIVE MODE', '~', 55)
 
@@ -800,7 +790,6 @@ def create_new_archive():
     return ok
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def print_help():
     print('usage: ring -[options] [--config config_name] '
           + '[mode] [mode argument]\n'
@@ -808,7 +797,6 @@ def print_help():
           )
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def cut_mode():
     ok = True
 
@@ -850,8 +838,6 @@ def sort_ring_files():
     ring.sort()
 
 
-
-
 def export_config():
     """
     Экспорт конфигурации в файл ./config_ext,
@@ -861,7 +847,6 @@ def export_config():
     config.write_file(full_path)
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def mount_remote_source():
     global config
     global console
@@ -909,7 +894,6 @@ def mount_remote_source():
             print_error('Ошибка монтирования remote_source!', True)
 
 
-# ПЕРЕДЕЛАТЬ: clean & pep8
 def mount_remote_ring():
     type_remote_ring = config.get('remote_ring', 'type')
 
@@ -1050,7 +1034,7 @@ def choice_mode():
 def main():
     set_config()
 
-    ok = default_config.fix_config(config, print_error)
+    ok = core.settings.fix_config(config, print_error)
     if ok == False:
         sys.exit()
 
