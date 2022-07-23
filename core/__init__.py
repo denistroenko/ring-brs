@@ -12,7 +12,6 @@ from baseapplib import human_space, Console, configure_logger, get_script_dir
 
 from . import baseapplib
 from . import config
-from . import core
 from . import sender
 from . import settings
 from . import fs
