@@ -15,7 +15,7 @@ import logging
 # Global
 CORE_PATH = get_script_dir(False)
 console = Console()
-logger = logging.getLogger('ring/ring')
+logger = logging.getLogger('ring/core')
 configure_logger(logger=logger,
                  screen_logging=True,
                  debug_file_name=f'{CORE_PATH}../log/debug.log',
