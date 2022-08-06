@@ -11,7 +11,7 @@ import sys
 sys.path.append('..')
 import argparse
 from tool import __version__ as tool_version
-from core import __version__ as ring_version
+from ring import __version__ as ring_version
 
 
 # Global parcer object
@@ -61,7 +61,7 @@ def configure(parser: object) -> None:
     parser.add_argument('-V',
                         '--version',
                         action='version',
-                        version='ring tool/core version: {}/{}'.format(
+                        version='ring tool/ring core version: {}/{}'.format(
                                 tool_version, ring_version)
                         )
 
@@ -193,7 +193,7 @@ def configure(parser: object) -> None:
 
 def print_parsed_args():
     """
-    This test function print parse_args
+    Print parse_args
     """
     print(parser.parse_args())
 

@@ -2,11 +2,8 @@ __version__ = '0.0.1'
 
 
 from baseapplib import get_script_dir
-APP_DIR = get_script_dir(follow_symlinks=False)         # path to app dir
-import sys
-sys.path.append(f'{APP_DIR}..')
+APP_DIR = get_script_dir(follow_symlinks=False)  # path to app dir
 
-import inspect
 import glob
 import socket
 import re
@@ -15,15 +12,20 @@ import os
 import logging
 from datetime import datetime
 
+import sys
+sys.path.append(f'{APP_DIR}..')
+
 import args_parser
-import core
-from core.baseapplib import human_space, configure_logger
-from core.baseapplib import EmailSender, HtmlLetter, Console
+import config
+import settings
+import ring
+from baseapplib import human_space, configure_logger
+from baseapplib import EmailSender, HtmlLetter, Console
 
 # GLOBAL
 console = Console()                     # console object
-config = core.config.Config()           # global config
-ring = core.Ring()                 # ring object
+config = config.Config()           # global config
+ring = ring.Ring()                      # ring object
 letter = HtmlLetter()                   # letter object
 email_sender = EmailSender()            # email_sender object
 
@@ -31,8 +33,7 @@ logger = logging.getLogger(__name__)    # logger obj
 configure_logger(logger=logger,
                  debug_file_name=f'{APP_DIR}../log/debug.log',
                  error_file_name=f'{APP_DIR}../log/error.log',
-                 start_msg= '\n\n # # #   Ring запущена  # # #',
-                 )
+                 start_msg= '\n\n # # #   Ring запущена  # # #')
 
 
 def set_config():
@@ -42,7 +43,7 @@ def set_config():
         """
         load defaults settings
         """
-        core.settings.fill_defaults(config)
+        settings.fill_defaults(config)
 
         additional_settings = [
             # [run] section
@@ -1047,7 +1048,7 @@ def choice_mode():
 def main():
     set_config()
 
-    ok = core.settings.fix_config(config, print_error)
+    ok = settings.fix_config(config, print_error)
     if ok == False:
         sys.exit()
 

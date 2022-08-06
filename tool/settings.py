@@ -1,5 +1,5 @@
 """
-Global ring core settings module
+Global ring core default settings module
 """
 
 # Default config settings
@@ -61,12 +61,12 @@ config_defaults = [
 ]
 
 
-def fill_defaults(config: object):
+def fill_defaults(config: object) -> None:
     for section, parameter, value in config_defaults:
         config.set(section, parameter, value)
 
 
-def fix_config(config, print_error=print):
+def fix_config(config: object, out :object=print) -> None:
     # Фиксим: последний символ в пути к папке, должен быть '/'
     ring_dir = config.get('ring', 'dir')
     if ring_dir[-1] != '/' and ring_dir != '':
@@ -100,7 +100,7 @@ def fix_config(config, print_error=print):
             msg = ('Указан список source_dirs, но не указан параметр dir ' +
                    'в секции source. Это может привести к неверным именам ' +
                    'внутри архива. Продолжение работы невозможно!')
-            print_error(msg, True)
+            out(msg, True)
     except:
         # except может быть, если нет параметров в секции source_dirs
         pass
