@@ -511,8 +511,8 @@ class Ring:
                         console.print(color='yellow', msg='Файл больше не существует!')
                         continue
 
-                    except Exception:
-                        console.print(color='red', msg='Критическая ошибка')
+                    except Exception as exception:
+                        console.print(color='red', msg='Критическая ошибка (%s)' % exception)
                         continue
 
                     # Получаем сжатый размер файла в архиве
