@@ -1,39 +1,41 @@
-__version__ = '0.0.1'
+"""
+tool module. Command line tool app.
+"""
 
 
-from baseapplib import get_script_dir
-APP_DIR = get_script_dir(follow_symlinks=False)  # path to app dir
+__version__ = '0.0.2'
+
 
 import glob
 import socket
 import re
-import sh
 import os
-import logging
+import sys
 from datetime import datetime
 
-import sys
-sys.path.append(f'{APP_DIR}..')
+import sh
 
 import args_parser
 import config
 import settings
 import ring
-from baseapplib import human_space, configure_logger
+import loggers
+from baseapplib import human_space, get_script_dir
 from baseapplib import EmailSender, HtmlLetter, Console
+from info_out import info_out
+
+
+### ### ### ring-br-system REFACTORED ### ### ###
 
 # GLOBAL
-console = Console()                     # console object
-config = config.Config()           # global config
-ring = ring.Ring()                      # ring object
-letter = HtmlLetter()                   # letter object
-email_sender = EmailSender()            # email_sender object
-
-logger = logging.getLogger(__name__)    # logger obj
-configure_logger(logger=logger,
-                 debug_file_name=f'{APP_DIR}../log/debug.log',
-                 error_file_name=f'{APP_DIR}../log/error.log',
-                 start_msg= '\n\n # # #   Ring запущена  # # #')
+APP_DIR = get_script_dir(follow_symlinks=False)         # path to app dir
+logger = loggers.get_tool_logger(APP_DIR)               # app logger
+ring_logger = loggers.get_ring_logger(APP_DIR)          # ring module logger
+console = Console()                                     # console object
+config = config.Config()                                # global config
+ring = ring.Ring(out=info_out,logger=ring_logger)       # ring object
+letter = HtmlLetter()                                   # letter object
+email_sender = EmailSender()                            # email_sender object
 
 
 def set_config():

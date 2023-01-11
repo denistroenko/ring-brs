@@ -31,6 +31,7 @@ def get_script_dir(follow_symlinks=True):
 def configure_logger(
         logger: object,
         screen_logging: bool = False,
+        info_file_name: str = '%sinfo.log' % get_script_dir(),
         debug_file_name: str = '%sdebug.log' % get_script_dir(),
         error_file_name: str = '%serror.log' % get_script_dir(),
         date_format: str = '%Y-%m-%d %H:%M:%S',
@@ -63,6 +64,13 @@ def configure_logger(
         screen_handler.setLevel(logging.INFO)
         screen_handler.setFormatter(screen_formatter)
         logger.addHandler(screen_handler)
+
+    if info_file_name:
+        file_info_handler = logging.handlers.RotatingFileHandler(
+                filename=info_file_name, maxBytes=10485760, backupCount=5)
+        file_info_handler.setLevel(logging.INFO)
+        file_info_handler.setFormatter(file_formatter)
+        logger.addHandler(file_info_handler)
 
     if debug_file_name:
         file_debug_handler = logging.handlers.RotatingFileHandler(

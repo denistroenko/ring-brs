@@ -1,5 +1,5 @@
 """
-Ring module. Content basic classes.
+ring module. Content basic classes.
 """
 
 
@@ -8,36 +8,61 @@ import time
 import os
 import zipfile
 import logging
+import sys
 
-from baseapplib import human_space, Console
+from baseapplib import human_space, Console, configure_logger, get_script_dir
+
+### ### ### ring-br-system REFACTORED ### ### ###
+
+def print_out(info: dict) -> None:
+    if not isinstance(info, dict):
+        return
+    print(info)
 
 
-# Global
-console = Console()
+class logger_wrapper:
+    def __init__(self, logger: object=None) -> None:
+        # defaults
+        self.__enable_logging = False   # enabled logging (default disabled)
+        self.__logger = None            # logger object (logging.Logger)
+                                        # or None (default None)
+        # check and set logger
+        if isinstance(logger, logging.Logger):
+            self.__logger = logger
+            self.__enable_logging = True
+
+    def debug(self, *args):
+        if self.__enable_logging:
+            self.__logger.debug(*args)
+
+    def info(self, *args):
+        if self.__enable_logging:
+            self.__logger.info(*args)
+
+    def error(self, *args):
+        if self.__enable_logging:
+            self.__logger.error(*args)
 
 
 class Ring:
     """
     Archive ring. Analyze and manage of backup files.
     """
-
     def __init__(self,
-                 out: object=print,     # out function for return
-                 logger: object=None,   # logger object (logging.Logger)
+                 out: object=print_out,     # out function for info out
+                 logger: object=None,       # logger object (logging.Logger)
                  ):
 
         self.__total_files = 0  # Total files in Ring counter
         self.__total_space = 0  # Total Ring space counter
         self.__files = []       # Ring files list
         self.__out = out        # out function for return
+        self.__logger = logger_wrapper(logger)
 
-        # check and set logger
-        if logger and isinstance(logger, logging.Logger):
-            self.__logger = logger  # logger object (logging.Logger)
-        else:
-            self.__logger = None
+        self.__logger.debug("Ring object created")
 
-    def __calculate(self):
+
+    def __calculate(self) -> None:
         """
         Calculate of self.__total_files and self.__total_space
         """
@@ -46,14 +71,14 @@ class Ring:
         for backup_file in self.__files:
             self.__total_space += backup_file.get_size()
 
-    def __append(self, file_object: object):
+    def __append(self, file_object: object) -> None:
         """
         Append backup file to ring
         """
         self.__files.append(file_object)
         self.__calculate()
 
-    def sort(self):
+    def sort(self) -> None:
         """
         Sort list in self.__files by date modify
         """
@@ -62,14 +87,14 @@ class Ring:
 
         self.__files = sorted_list
 
-    def clear(self):
+    def clear(self) -> None:
         """
         Clear files list. The ring becomes empty.
         """
         self.__files = []
         self.__calculate()
 
-    def load(self, path: str, prefix: str, show_excluded: bool=True):
+    def load(self, path: str, prefix: str, show_excluded: bool=True) -> None:
         """
         Загружает список файлов в атрибут __files и информацию о них
         непосредственно из указанной папки.
