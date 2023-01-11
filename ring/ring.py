@@ -1,8 +1,6 @@
 """
 ring module. Content basic classes.
 """
-
-
 import datetime
 import time
 import os
@@ -12,15 +10,20 @@ import sys
 
 from baseapplib import human_space, Console, configure_logger, get_script_dir
 
-### ### ### ring-br-system REFACTORED ### ### ###
 
 def print_out(info: dict) -> None:
+    """
+    def for standard dict print in terminal
+    """
     if not isinstance(info, dict):
         return
     print(info)
 
 
 class logger_wrapper:
+    """
+    Wrapper for logger.
+    """
     def __init__(self, logger: object=None) -> None:
         # defaults
         self.__enable_logging = False   # enabled logging (default disabled)
@@ -49,17 +52,17 @@ class Ring:
     Archive ring. Analyze and manage of backup files.
     """
     def __init__(self,
-                 out: object=print_out,     # out function for info out
+                 out: object=print_out,     # out def for info out
                  logger: object=None,       # logger object (logging.Logger)
                  ):
 
         self.__total_files = 0  # Total files in Ring counter
         self.__total_space = 0  # Total Ring space counter
         self.__files = []       # Ring files list
-        self.__out = out        # out function for return
-        self.__logger = logger_wrapper(logger)
+        self.__out = out        # out function for info return
+        self.__logger = logger_wrapper(logger)  # logger
 
-        self.__logger.debug("Ring object created")
+### ### ### ring-br-system REFACTORED ### ### ###
 
 
     def __calculate(self) -> None:
@@ -287,7 +290,7 @@ class Ring:
             # Перечисляем 'source_dirs', т.е имена папок в корне архива,
             # которые задаются словарем objects (ключ)
             for folder in objects:
-                console.print(color='purple', msg=folder)
+                self.__out({'folder': folder})
 
                 # Перечисляем Список файлов (значение)
                 for file in objects[folder]:
@@ -397,9 +400,8 @@ class Ring:
 
                     # Вывод на экран  инф. о компрессии
                     if file_size != 0:
-                        console.print(color='green',
-                                      msg=file_compression,
-                                      end='')
+                        self.__out({'file compression': file_compression})
+
                         console.print(msg=human_space(file_size),
                                       end='')
                         console.print(color='green', msg=' >>> ', end='')
