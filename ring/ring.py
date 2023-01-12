@@ -8,7 +8,7 @@ import zipfile
 import logging
 import sys
 
-from baseapplib import human_space, Console, configure_logger, get_script_dir
+from baseapplib import human_space, configure_logger, get_script_dir
 
 
 def print_out(info: dict) -> None:

@@ -4,11 +4,9 @@ agrs_pagser module. Content parser object for ring tool.
 usage:
 from args_parser import parser
 """
-
-
-
+from baseapplib import get_script_dir
 import sys
-sys.path.append('..')
+sys.path.append(f'{get_script_dir(False)}..')
 import argparse
 from tool import __version__ as tool_version
 from ring import __version__ as ring_version

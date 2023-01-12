@@ -13,261 +13,51 @@ from datetime import datetime
 
 import sh
 
-import args_parser
 import config
 import settings
 import ring
 import loggers
+from console import Console
 from baseapplib import human_space, get_script_dir
-from baseapplib import EmailSender, HtmlLetter, Console
+from baseapplib import EmailSender, HtmlLetter
 from info_out import info_out
+
+
+# Global
+# Constants
+APP_DIR = get_script_dir(follow_symlinks=False)         # path to app dir
+# Loggers
+logger = loggers.get_tool_logger(APP_DIR)               # app logger
+ring_logger = loggers.get_ring_logger(APP_DIR)          # ring module logger
+# Global objects
+console = Console()                                     # console object
+config = config.Config()                                # global config
+ring = ring.Ring(out=info_out, logger=ring_logger)      # ring object
 
 
 ### ### ### ring-br-system REFACTORED ### ### ###
 
-# GLOBAL
-APP_DIR = get_script_dir(follow_symlinks=False)         # path to app dir
-logger = loggers.get_tool_logger(APP_DIR)               # app logger
-ring_logger = loggers.get_ring_logger(APP_DIR)          # ring module logger
-console = Console()                                     # console object
-config = config.Config()                                # global config
-ring = ring.Ring(out=info_out,logger=ring_logger)       # ring object
-letter = HtmlLetter()                                   # letter object
-email_sender = EmailSender()                            # email_sender object
-
-
-def set_config():
-    parser = args_parser.parser
-
-    def load_default_settings():
-        """
-        load defaults settings
-        """
-        settings.fill_defaults(config)
-
-        additional_settings = [
-            # [run] section
-            ('run', 'period', 'no'),              # OLD. Режим period: yes|no
-            ('run', 'mode', 'none'),              # Run mode
-            ('run', 'file_number', '0'),          # Номер файла (аргумент режимов)
-            ('run', 'config_file', '/etc/ring-br-system/tool/config/default'),    # файл конфигурации
-            ('run', 'export_config_file', '/etc/ring-br-system/tool/config/exp_default'),  # файл экспорта конфигурации
-            ('run', 'print_all_settings', 'no'),  # Флаг "Печатать все настройки"
-        ]
-        for section, setting, value in additional_settings:
-            config.set(section, setting, value)
-
-
-    def load_settings_from_file():
-        """
-        load settings from config file
-        """
-        config_file = config.run.config_file
-        if  parser.parse_args().config_file:
-            config_file = parser.parse_args().config_file
-        if config.read_file(config_file) == False:
-            exit()
-
-    def load_settings_from_args():
-        """
-        load settings from parsed args
-        """
-
-        # set test mode and file number if use in command line
-        test_file_number = getattr(parser.parse_args(), 'test_file_number', None)
-        if test_file_number != None:
-            config.set('run', 'mode', 'test')
-            config.set('run', 'file_number', test_file_number)
-
-        # set show mode and count of show last files if use in command line
-        show_last = getattr(parser.parse_args(), 'show_last', None)
-        if show_last != None:
-            config.set('run', 'mode', 'show')
-            if show_last != 0:  # if exist argument after 'show' in command line
-                config.set('show', 'show_last', show_last)
-
-        # set kill mode and file number if use in command line
-        kill_file_number = getattr(parser.parse_args(), 'kill_file_number', None)
-        if kill_file_number != None:
-            config.set('run', 'mode', 'kill')
-            config.set('run', 'file_number', kill_file_number)
-
-        # set content mode and file number if use in command line
-        restore_file_number = getattr(parser.parse_args(), 'restore_file_number',
-                                      None)
-        if restore_file_number != None:
-            config.set('run', 'mode', 'restore')
-            config.set('run', 'file_number', restore_file_number)
-
-        # set content mode and file number if use in command line
-        content_file_number = getattr(parser.parse_args(), 'content_file_number',
-                                      None)
-        if content_file_number != None:
-            config.set('run', 'mode', 'content')
-            config.set('run', 'file_number', content_file_number)
-
-        # set period mode and start file number if use in command line
-        period_file_number = getattr(parser.parse_args(), 'period_file_number',
-                                    None)
-        if period_file_number != None:
-            config.set('run', 'mode', 'period')
-            config.set('run', 'file_number', period_file_number)
-
-        # set archive mode and start file number if use in command line
-        archive_file_number = getattr(parser.parse_args(), 'archive_file_number',
-                                    None)
-        if archive_file_number != None:
-            config.set('run', 'mode', 'archive')
-            config.set('run', 'file_number', archive_file_number)
-
-        # set cut mode and start file number if use in command line
-        cut_file_number = getattr(parser.parse_args(), 'cut_file_number',
-                                    None)
-        if cut_file_number != None:
-            config.set('run', 'mode', 'cut')
-            config.set('run', 'file_number', cut_file_number)
-
-        # set cut-bad mode and start file number if use in command line
-        cutbad_file_number = getattr(parser.parse_args(), 'cutbad_file_number',
-                                    None)
-        if cutbad_file_number != None:
-            config.set('run', 'mode', 'cut-bad')
-            config.set('run', 'file_number', cutbad_file_number)
-
-        # set 'print_all_settings'
-        if parser.parse_args().settings:
-            config.set('run', 'print_all_settings', 'yes')
-
-        # Set 'config_file'
-        config_file = parser.parse_args().config_file
-        if config_file != '':
-            config.set('run', 'config_file', config_file)
-
-        # Set 'export_config_file'
-        export_config_file = parser.parse_args().export_config_file
-        if export_config_file != '':
-            config.set('run', 'export_config_file', export_config_file)
-
-    load_default_settings()
-    load_settings_from_file()
-    load_settings_from_args()
-
-
-def print_settings():
-    """
-    Вывод на экран __str__ объекта config,
-    т.е. всей глобальной конфигурации
-    """
-    print(config)
-
-
-def configure_sender():
-    """
-    Эта функция начально конфигурирует объект email_sender
-    из настроек глобальной конфигурации
-    """
-    host = config.get('smtp_server', 'hostname')
-    port = int(config.get('smtp_server', 'port'))
-    login = config.get('smtp_server', 'login')
-    password = config.get('smtp_server', 'password')
-    from_addr = config.get('smtp_server', 'from_address')
-
-    use_ssl = False
-    if config.get('smtp_server', 'use_ssl') == 'yes':
-        use_ssl = True
-
-    email_sender.configure(smtp_hostname=host,
-                           login=login,
-                           password=password,
-                           from_address=from_addr,
-                           use_ssl=use_ssl,
-                           port=port,
-                           )
-
-
-def configure_letter_head():
-    """
-    Изначальное заполнение шапки письма (объект letter). Добавляются в шапку
-    стандартные данные о системе, версии ring и имени файла конфигурации
-    """
-    uname = os.uname()
-    hostname = socket.gethostname()
-
-    letter.append(text='System',
-                  tag_type='h3',
-                  color='gray',
-                  )
-
-    letter.append(text=str(uname).replace('#', ''),
-                  color = 'gray',
-                  )
-
-    letter.append(text='hostname: {}'.format(hostname),
-                  color = 'gray',
-                  )
-
-    letter.append()
-
-    letter.append(text='Ring tool',
-                  tag_type='h3',
-                  color = 'gray',
-                  )
-
-    letter.append(text='Version: {}'.format(__version__),
-                  color = 'gray',
-                  )
-
-    letter.append(text='Folder: {}'.format(APP_DIR),
-                  color = 'gray',
-                  )
-
-    letter.append(text='Config file: {}'.format(config.run.config_file),
-                  color = 'gray',
-                  )
-
-    letter.append()
-
-    letter.append(text='Report',
-                  tag_type='h3',
-                  )
-
-
 def print_error(error: str, stop_program: bool = False):
-    global letter
-    global email_sender
-    global config
-
     ok = True
-    send_to_admin = False
-    if config.get('report', 'send_to_admin') == 'yes':
-        send_to_admin = True
-    admin_email = config.get('report', 'admin_email')
-
 
     if stop_program:
         logger.error(error)
         console.print(msg=error, color='red')
-        letter.append('Ring tool остановлена с ошибкой: ' + error,
-                      color = 'red', weight = 600)
+
         try:
             curent_log_file_name = '%s%s' % (get_script_dir(), 'curent.log')
             curent_log_file = open(curent_log_file_name)
             curent_log = curent_log_file.readlines()
             curent_log_file.close()
 
-            for line in curent_log:
-                letter.append(line)
         except FileNotFoundError:
             logger.error('Не найден файл для считывания: %s' % curent_log_file_name)
         except:
             logger.exception(Exception)
-        send_emails('FATAL ERROR report from "Ring tool"')
         sys.exit()
     else:
         logger.warning(error)
-        letter.append()
-        letter.append('В Ring tool произошла ошибка: ' + error,
-                      color = 'orange', weight = 600)
+
         console.print(msg=error, color='yellow')
 
     return ok
@@ -319,8 +109,6 @@ def print_file_line(number,
 def show_mode():
     logger.debug('Запуск режима: show')
     ok = True
-
-    letter.append('Show mode', 'h4')
 
     if int(config.get('show', 'show_last')) > 0:
         short = True
@@ -413,15 +201,6 @@ def show_mode():
             color_date = '\033[30m\033[47m'
             color_age = '\033[30m\033[47m'
 
-        letter.append('{:03d}'.format(file_no), 'span')
-        letter.append('{:4d}-{:2d}-{:2d}'.format(
-            date.year, date.month, date.day), 'span', border = True)
-        letter.append(str(date.time), 'span')
-        letter.append('{:03d}d'.format(age), 'span', border = True)
-        letter.append(file_name, 'span')
-        letter.append(f'{human_space(size)} {ratio}', 'span')
-        letter.append('<br>', 'span')
-
         if ratio >= green_min and ratio <= green_max:
             pass # color_difference = color_difference
         elif ratio >= red_min and ratio <= red_max:
@@ -492,101 +271,7 @@ def show_mode():
 
     print()
 
-    letter.append(f'Всего файлов: {ring.get_total_files()}, Занято места: ' +
-         f'{human_space(total_space)}')
-
-    send_emails()
     sys.exit()
-
-
-def send_emails(subject: str = ''):
-    global config
-    global letter
-    global console
-
-    # Флаг режим 'period'
-    is_period_mode = False
-    if config.get('run', 'period') == 'yes':
-        is_period_mode = True
-
-    # Флаг "Отправлять админу"
-    is_send_email_to_admin = False
-    # Ставим флаг "Отправлять админу", если это в настройках
-    # ИЛИ если не пустая переданная "тема письма"
-    if config.get('report', 'send_to_admin') == 'yes':
-        is_send_email_to_admin = True
-    if subject != '':
-        is_send_email_to_admin = True
-        is_period_mode = True  # Здесь ставим принудительно True, чтобы
-                               # логика отработала тоже принудительно в
-                               # части отправления письма админу (строка 347)
-
-    # Флаг "Отправлять пользователю"
-    is_send_email_to_user = False
-    if config.get('report', 'send_to_user') == 'yes':
-        is_send_email_to_user = True
-
-    # Если тема не передана, т.е. == "", то заменить на стандартную
-    if subject =='':
-        subject = 'Normal report from "Ring tool"'
-
-    admin_email_address = config.get('report', 'admin_email')
-
-    if is_period_mode and is_send_email_to_admin:
-        # Отправляем в Битрикс24
-        if config.get('report', 'create_bitrix24_task').lower() == 'yes':
-            def cleanhtml(raw_html):
-                # cleanr = re.compile('<.*?>')
-                cleanr = re.compile('<.*?>')
-                cleantext = re.sub(cleanr, '', raw_html)
-                return cleantext
-
-            WEB_HOOK = config.get('bitrix24', 'web_hook')
-            descriprion_bx24 = letter.get_letter()
-            descriprion_bx24 = cleanhtml(descriprion_bx24)
-            try:
-                from bitrix24 import Bitrix24
-                from bitrix24 import BitrixError
-                print()
-                console.print(
-                    'Ставлю задачу администратору в Битрикс24...',
-                    end =' ',
-                    effect = '6',
-                    flush = True,
-                )
-                bx24 = Bitrix24(WEB_HOOK)
-                bx24.callMethod('tasks.task.add',
-                                fields={'TITLE': subject, 'RESPONSIBLE_ID': 1,
-                                        'DESCRIPTION': descriprion_bx24})
-                console.print(
-                    'ok',
-                    color = 'green'
-                )
-            except Exception as message:
-                print_error(
-                    'Ошибка при работе с Битрикс24: {}.'.format(message),
-                    False,
-                )
-                letter.append('')
-                letter.append('Ошибка постановки задачи в Битрикс24!',
-                              weight = 600, color = 'red')
-        # Отправляем email
-        try:
-            print()
-            console.print(
-                'Отправляю письмо администратору ({})...'.format(
-                admin_email_address),
-                end = ' ',
-                flush=True,
-            )
-            email_sender.send_email(admin_email_address,
-                                subject, letter.get_letter(), True)
-            console.print('ok', color = 'green')
-        except:
-            print_error('Ошибка! Проверьте ' +\
-                        'секцию smtp_server в файле конфигурации.',
-                        False)
-        # END TEST
 
 
 def show_content_zip_file(file_index: int = -1):
@@ -785,15 +470,6 @@ def create_new_archive():
                     'не относящийся к папке!', True)
     except KeyboardInterrupt:
         print_error('\nПрервано пользователем.', True)
-
-    letter.append('Arhive mode', 'h4')
-    if ok:
-        letter.append(new_archive_info)
-    else:
-        letter.append(new_archive_info, color = 'red', weight = 600)
-    letter.append('Источники:')
-    for key in source_dirs_dict:
-        letter.append(source_dirs_dict[key])
 
     if new_archive_info == '':
         print_error('Архив удален, поскольку не содержал файлов.', False)
@@ -1046,14 +722,11 @@ def choice_mode():
 
 
 def main():
-    set_config()
+    settings.set_config(config=config)
 
     ok = settings.fix_config(config, print_error)
     if ok == False:
         sys.exit()
-
-    configure_sender()
-    configure_letter_head()
 
     load_ring_files()
     sort_ring_files()

@@ -1,7 +1,7 @@
 '''
-Module contents info out function.
+Module contents defs for info formatted out in terminal.
 '''
-from baseapplib import Console
+from console import Console
 
 # Global
 console = Console()     # console object
