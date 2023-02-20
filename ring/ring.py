@@ -9,6 +9,7 @@ import logging
 import sys
 
 from baseapplib import human_space, configure_logger, get_script_dir
+import messages
 
 
 def print_out(info: dict) -> None:
@@ -207,7 +208,7 @@ class Ring:
             killing_file = self.__files[file_index]
         except IndexError:  # Обработка исключения, если неверно передан индекс
             ok = False
-            result = 'Нет файла с номером {}!'.format(file_index + 1)
+            result = messages.FILE_NUMBER_NOT_EXIST.format(file_index + 1)
             return ok, result
 
         print('Удаляется', killing_file.get_full_path(),

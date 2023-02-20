@@ -25,14 +25,15 @@ def info_out(info: dict) -> None:
     for key in info:
         # purple words
         if key in purple_words:
-            console.print(
-                    info[key], color='purple', sep='', end=' ', flush=True)
+            color='purple'
         # green words
         elif key in green_words:
-            console.print(
-                    info[key], color='green', sep='', end=' ', flush=True)
+            color='green'
         # white words
         else:
-            console.print(
-                    info[key], color='white', sep='', end=' ', flush=True)
+            color='white'
+
+        console.print(
+                info[key], color=color, sep='', end=' ', flush=True)
+
     console.print()
