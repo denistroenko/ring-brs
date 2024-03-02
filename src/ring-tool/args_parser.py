@@ -4,12 +4,10 @@ agrs_pagser module. Content parser object for ring tool.
 usage:
 from args_parser import parser
 """
-from baseapplib import get_script_dir
 import sys
-sys.path.append(f'{get_script_dir(False)}..')
 import argparse
-from tool import __version__ as tool_version
-from ring import __version__ as ring_version
+from main import __version__ as tool_version
+from ring_core import __version__ as core_version
 
 
 # Global parcer object
@@ -60,7 +58,7 @@ def configure(parser: object) -> None:
                         '--version',
                         action='version',
                         version='ring tool/ring core version: {}/{}'.format(
-                                tool_version, ring_version)
+                                tool_version, core_version)
                         )
 
     # Subparsers (MODES)

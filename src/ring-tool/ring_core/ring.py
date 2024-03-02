@@ -6,20 +6,10 @@ import time
 import os
 import zipfile
 import logging
-import sys
 
-from baseapplib import human_space, configure_logger, get_script_dir
-import messages
-
-
-def print_out(info: dict) -> None:
-    """
-    def for standard dict print in terminal
-    """
-    if not isinstance(info, dict):
-        return
-    print(info)
-
+from .human_format import format_bytes
+from . import messages
+from .backup_file import BackupFile
 
 class logger_wrapper:
     """
@@ -53,7 +43,7 @@ class Ring:
     Archive ring. Analyze and manage of backup files.
     """
     def __init__(self,
-                 out: object=print_out,     # out def for info out
+                 out: object=print,     # out def for info out
                  logger: object=None,       # logger object (logging.Logger)
                  ):
 
@@ -155,7 +145,7 @@ class Ring:
 
         # Show excluded files info
         if excluded_files_count > 0:
-            excluded_files_size = human_space(excluded_files_size)
+            excluded_files_size = format_bytes(excluded_files_size)
             print('Исключенные по префиксу файлы в папке:')
             print('Количество:', excluded_files_count, end='; ')
             print('Общий объем:', excluded_files_size)
@@ -353,11 +343,11 @@ class Ring:
                                     date_modify, "%a %b %d %H:%M:%S %Y")
                             date_modify = str(date_modify)[:10]
                         except FileNotFoundError:
-                            console.print(color='yellow',
+                            self.__out(color='yellow',
                                           msg='Файл больше не существует!',
                                           )
                         except Exception:
-                            console.print(color='yellow',
+                            self.__out(color='yellow',
                                           msg='Ошибка...',
                                           )
                         # Если не сегодняшний - пропустить итерацию
@@ -370,11 +360,11 @@ class Ring:
                         zip_file.write(file, arcname)
 
                     except FileNotFoundError:
-                        console.print(color='yellow', msg='Файл больше не существует!')
+                        self.__out(color='yellow', msg='Файл больше не существует!')
                         continue
 
                     except Exception as exception:
-                        console.print(color='red', msg='Критическая ошибка (%s)' % exception)
+                        self.__out(color='red', msg='Критическая ошибка (%s)' % exception)
                         continue
 
                     # Получаем сжатый размер файла в архиве
@@ -403,13 +393,22 @@ class Ring:
                     if file_size != 0:
                         self.__out({'file compression': file_compression})
 
-                        console.print(msg=human_space(file_size),
-                                      end='')
-                        console.print(color='green', msg=' >>> ', end='')
-                        console.print(msg=human_space(compress_size))
+                        self.__out({
+                                'msg': format_bytes(file_size),
+                        })
+                        self.__out({
+                                'color': 'green',
+                                'msg': ' >>> ',
+                        })
+                        self.__out({
+                                'msg': format_bytes(compress_size),
+                        })
                     # или знака = , если это папка?
                     else:
-                        console.print(color='green', msg='   =')
+                        self.__out({
+                                'color': 'green',
+                                'msg': '   =',
+                        })
 
                     # Нарастить счетчик файлов
                     total_files += 1
@@ -423,12 +422,12 @@ class Ring:
 
         # Вывод на экран итога с количеством файлов и объемом
         print('-' * 56)
-        console.print(color='purple', msg='ИТОГО: ', end='')
+        self.__out(color='purple', msg='ИТОГО: ', end='')
         print(f'{total_files} файлов | ', end='')
-        console.print(color='green', msg=total_file_compression, end='')
-        print(human_space(total_file_sizes), end='')
-        console.print(color='green', msg=' >>> ', end='')
-        print(human_space(total_file_compress_sizes))
+        self.__out(color='green', msg=total_file_compression, end='')
+        print(format_bytes(total_file_sizes), end='')
+        self.__out(color='green', msg=' >>> ', end='')
+        print(format_bytes(total_file_compress_sizes))
 
         # Если файлы есть в архиве.......
         if total_file_sizes > 0:
@@ -438,8 +437,8 @@ class Ring:
 
             result = f'Добавлен:\n{zip_file_name}\n' +\
                 total_file_compression_result +\
-                f'{human_space(total_file_sizes)} >>> ' +\
-                f'{human_space(total_file_compress_sizes)}, ' +\
+                f'{format_bytes(total_file_sizes)} >>> ' +\
+                f'{format_bytes(total_file_compress_sizes)}, ' +\
                 f'{total_files} файлов\n'
         # Если нет - удаляем архив и ......
         else:
@@ -521,12 +520,12 @@ class Ring:
             curent_number = 0
             for name in zip_names_list:
                 curent_number += 1
-                console.print(msg=f'- ({curent_number}/{total_files}) ', end='')
-                console.print(
-                        msg=human_space(zip_file.infolist()[zip_names_list.index(name)].compress_size),
+                self.__out(msg=f'- ({curent_number}/{total_files}) ', end='')
+                self.__out(
+                        msg=format_bytes(zip_file.infolist()[zip_names_list.index(name)].compress_size),
                         end=' ',
                         )
-                console.print(msg='{}...'.format(name), end='', flush=True)
+                self.__out(msg='{}...'.format(name), end='', flush=True)
                 try:
                     zip_file.extract(name, dir_name)
                 except OSError:  # Обработка исключения: в папку нет прав писать
@@ -534,174 +533,7 @@ class Ring:
                     result = 'Запись в ' + dir_name + 'невозможна!'
                     return ok, result
 
-                console.print(msg='ok', color='green')
+                self.__out(msg='ok', color='green')
         return ok, result
 
 
-class BackupFile:
-    """
-    BackupFile - base file object for each buckup file in the ring directory.
-    """
-    def __init__(self,
-                 file_name: str,    # file name in filesystem
-                 full_path: str,    # full path from without name of file
-                 size: int,         # file size in bytes
-                 date_modify: datetime.datetime,    # date modify in
-                                                    # datetime.datetime format
-                 ):
-
-        self.__name = str(file_name)        # file name
-        self.__full_path = str(full_path)   # full path without file name
-        self.__size = int(size)             # file size in bytes
-        self.__date_modify = date_modify    # date modify in datetime.datetime
-                                            # format
-
-    def __str__(self) -> str:
-        """
-        Возвращает имя файла
-        """
-        return self.__name
-
-    def get_file_name(self) -> str:
-        """
-        Возвращает имя файла
-        """
-        return self.__name
-
-    def get_full_path(self) -> str:
-        """
-        Возвращает полный путь к файлу
-        """
-        return self.__full_path
-
-    def get_date_modify(self) -> datetime.datetime:
-        """
-        Возвращает дату изменения файла
-        """
-        return self.__date_modify
-
-    def get_size(self) -> int:
-        """
-        Возвращает размер файла
-        """
-        return self.__size
-
-    def get_age(self) -> int:
-        """
-        Возвращает "возраст" файла в ПОЛНЫХ в днях,
-        т.е., если файлу 3 дня и 23 часа, то все равно полных дней вернется 3
-        """
-        date_now = datetime.datetime.now()
-        date_modify = self.__date_modify
-
-        age_seconds = (date_now - date_modify).total_seconds()
-        age = int(age_seconds / 60 / 60 / 24)
-
-        return age
-
-    def get_content(self) -> (bool, str):
-        """
-        Возвращает содержимое архива и итог по числу файлов и объему
-        """
-        try:
-            zip_file = zipfile.ZipFile(self.__full_path, 'r')
-        except zipfile.BadZipfile:
-            return False, 'Ошибка формата zip-файла!'
-
-        # Name List of files inside archive
-        name_list = zip_file.namelist()
-
-        # Counters
-        files_count = 0
-        files_size = 0
-        files_compress_size = 0
-
-        # Create new Name List (w/o folders)
-        names = []
-
-        for line in name_list:
-            # if it is file
-            if len(line) > 0 and line[-1] != '/':
-                # append line to Name List
-                names.append(line)
-
-                # + files counter
-                files_count += 1
-
-                # get zip-info about curent file (line)
-                info = zip_file.getinfo(line)
-
-                # + total files size counter
-                files_size += info.file_size
-
-                # + total files compress counter
-                files_compress_size += info.compress_size
-
-        # init result
-        result = ''
-
-        # creating result
-        if names == None:
-            return False, result
-
-        for name in names:
-            result += name + '\n'
-
-        # for draw line
-        result += '-' * 55 + '\n'
-
-        # for total files count
-        result += '\33[35mИТОГО:\33[37m Файлов в архиве - '
-        result += str(files_count) + ' | '
-
-        # for total size
-        result += human_space(files_size)
-        result += ' >>> '
-        result += human_space(files_compress_size) + ' '
-
-        # for compress percents
-        if files_size > 0:
-            result += '\33[32m'
-            result += str(int(files_compress_size / files_size * 100))
-            result += '%' + '\33[37m'
-
-        return True, result
-
-    def zip_test(self) -> (bool, str):
-        """
-        Возвращает результат тестирования архива
-        """
-        ok = True
-        result = ''
-
-        try:
-            zip_file = zipfile.ZipFile(self.__full_path, 'r')
-        except zipfile.BadZipfile:
-            ok = False
-            result = 'Это не zip-файл!'
-            return ok, result
-
-        try:
-            result = zip_file.testzip()
-        except Exception:
-            print('Ошибка выполнения тестирования архива. Аварийный выход.')
-            ok = False
-
-        if result == None:
-            result = '\33[32mок!\33[37mТест успешно пройден.'
-        else:
-            ok = False
-
-        return ok, result
-
-    def delete_from_disk(self) -> (bool, str):
-        """
-        Удаляет файл с диска средствами ОС,
-        пишет об этом сообщение в консоль
-        """
-        try:
-            os.remove(self.__full_path)
-            print('Файл удален: {}'.format(self.__name))
-        except Exception:
-            console.print('Ошибка при удалении файла {}'.format(self.__name),
-                          color='red')

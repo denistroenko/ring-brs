@@ -1,34 +1,35 @@
 """
 tool module. Command line tool app.
 """
-__version__ = '0.0.2'
+__version__ = '0.1.0'
 
 
-import glob
-import socket
-import re
-import os
 import sys
-from datetime import datetime
-
+import glob
 import sh
+from datetime import datetime
 
 import config
 import settings
-import ring
-import loggers
+import get_app_dir
 from console import Console
-from baseapplib import human_space, get_script_dir
-from baseapplib import EmailSender, HtmlLetter
-from info_out import info_out
+from human_format import format_bytes
+from printer import info_out
+from loggers import get_logger
+import ring_core as ring
 
 
 # Global
-# Constants
-APP_DIR = get_script_dir(follow_symlinks=False)         # path to app dir
-# Loggers
-logger = loggers.get_tool_logger(APP_DIR)               # app logger
-ring_logger = loggers.get_ring_logger(APP_DIR)          # ring module logger
+APP_DIR = get_app_dir.get_app_dir()                              # path to app dir
+
+# !!! переместить папку с лог-файлами в /var/log/ring-brs/
+logger = get_logger('tool',
+                    info_file = f'{APP_DIR}/log/info.log',
+                    debug_file = f'{APP_DIR}/log/debug.log',
+                    error_file = f'{APP_DIR}/log/error.log',
+                    )
+# !!! нужен свой логгер для ядра?
+ring_logger = logger
 # Global objects
 console = Console()                                     # console object
 config = config.Config()                                # global config
@@ -45,7 +46,7 @@ def print_error(error: str, stop_program: bool = False):
         console.print(msg=error, color='red')
 
         try:
-            curent_log_file_name = '%s%s' % (get_script_dir(), 'curent.log')
+            curent_log_file_name = '%s%s' % (get_app_dir(), 'curent.log')
             curent_log_file = open(curent_log_file_name)
             curent_log = curent_log_file.readlines()
             curent_log_file.close()
@@ -83,7 +84,7 @@ def print_file_line(number,
     day = "{:02d}".format(day)
     age = "{:3d}d".format(age)
 
-    file_size = human_space(file_size)
+    file_size = format_bytes(file_size)
     while len(file_size) < 6:
         file_size += ' '
 
@@ -231,7 +232,7 @@ def show_mode():
     if ring_type == 'space':
         msg_inside_bar = ('Всего файлов: {}'.format(ring.get_total_files())
                            + '; Занято места: {} из {}G'.format(
-                                   human_space(total_space),
+                                   format_bytes(total_space),
                                    ring_type_value,
                                    )
                           )
@@ -250,7 +251,7 @@ def show_mode():
                                   ring_type_value,
                                   )
                           + '; Занято места: {}'.format(
-                                  human_space(total_space),
+                                  format_bytes(total_space),
                                   )
                           )
         percents = ring.get_total_files() / int(ring_type_value) * 100
@@ -264,7 +265,7 @@ def show_mode():
     else:
         msg_inside_bar = ('Всего файлов: {}'.format(ring.get_total_files())
                           + '; Занято места: {}'.format(
-                                  human_space(total_space),
+                                  format_bytes(total_space),
                                   )
                           )
         print(msg_inside_bar)
@@ -366,8 +367,9 @@ def create_new_archive():
 
     # CREATE OBJ DICT FOR ARCHIVE
     # Get dirs dict
+    print(config.get_section('source_dirs'))
     try:
-        source_dirs_dict = config.get_section_dict('source_dirs')
+        source_dirs_dict = config.get_section('source_dirs')
     except KeyError:
         print_error('Не указана хотя бы одна папка для архивирования ' +
                     '(параметры в секции [source_dirs])', True)

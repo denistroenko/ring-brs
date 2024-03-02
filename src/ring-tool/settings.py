@@ -1,8 +1,9 @@
 """
-Global ring core default settings module
+Default settings module for ring tool
 """
 import args_parser
 
+# !!! разделить на settings core|tool
 # Default config settings
 config_defaults = [
     # Ring (folder of buckup files)
@@ -62,6 +63,7 @@ config_defaults = [
 ]
 
 
+# !!! вынести из этого модуля
 def set_config(config: object) -> None:
     parser = args_parser.parser
 
@@ -76,8 +78,10 @@ def set_config(config: object) -> None:
             ('run', 'period', 'no'),              # OLD. Режим period: yes|no
             ('run', 'mode', 'none'),              # Run mode
             ('run', 'file_number', '0'),          # Номер файла (аргумент режимов)
-            ('run', 'config_file', '/etc/ring-br-system/tool/config/default'),    # файл конфигурации
-            ('run', 'export_config_file', '/etc/ring-br-system/tool/config/exp_default'),  # файл экспорта конфигурации
+            # !!! эти умолчания вынести в отдельный файл, а может и выже по
+            # строкам умолчания - тоже...
+            ('run', 'config_file', '/etc/ring-brs/tool/default'),    # файл конфигурации по-умолчанию
+            ('run', 'export_config_file', '/etc/ring-brs/tool/exp_default'),  # файл экспорта конфигурации
             ('run', 'print_all_settings', 'no'),  # Флаг "Печатать все настройки"
         ]
         for section, setting, value in additional_settings:
@@ -90,8 +94,9 @@ def set_config(config: object) -> None:
         config_file = config.run.config_file
         if  parser.parse_args().config_file:
             config_file = parser.parse_args().config_file
-        if config.read_file(config_file) == False:
-            exit()
+
+        if config.load_file(config_file) == False:
+           exit()
 
     def load_settings_from_args():
         """
@@ -177,11 +182,13 @@ def set_config(config: object) -> None:
     load_settings_from_args()
 
 
+# !!! вынести из этого модуля
 def fill_defaults(config: object) -> None:
     for section, parameter, value in config_defaults:
         config.set(section, parameter, value)
 
 
+# !!! вынести из этого модуля
 def fix_config(config: object, out :object=print) -> None:
     # Фиксим: последний символ в пути к папке, должен быть '/'
     ring_dir = config.get('ring', 'dir')
