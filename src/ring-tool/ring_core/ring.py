@@ -53,9 +53,8 @@ class Ring:
         self.__out = out        # out function for info return
         self.__logger = logger_wrapper(logger)  # logger
 
+
 ### ### ### ring-br-system REFACTORED ### ### ###
-
-
     def __calculate(self) -> None:
         """
         Calculate of self.__total_files and self.__total_space

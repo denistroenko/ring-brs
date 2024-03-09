@@ -9,15 +9,14 @@ def format_bytes(bytes: int,
     bytes - size in bytes.
     digits - number length for round.
     liter_len - format style, for example 'Mb' (liter_len = 2),
-    or "M' (liter_len = 1). Supports Only 1 or 2 length.
+    or "M' (liter_len = 1). Supports Only 1|2|6 length.
     """
 
-    # liter_len must be 1 or 2
-    if liter_len not in [1, 2]:
+    if liter_len not in [1, 2, 6]:
         liter_len = 1
 
     # human sizes dict
-    sizes = {4: 'Tb', 3: 'Gb', 2: 'Mb', 1: 'Kb', 0: 'b'}
+    sizes = {4: 'Tbytes', 3: 'Gbytes', 2: 'Mbytes', 1: 'Kbytes', 0: 'bytes'}
 
     # new space in human size
     space = bytes
@@ -32,4 +31,4 @@ def format_bytes(bytes: int,
         space = bytes / 1024**4
         e = 4
 
-    return str(f'{round(space, digits)}{sizes[e][:liter_len]}')
+    return str(f'{round(space, digits)} {sizes[e][:liter_len]}')

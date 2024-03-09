@@ -15,7 +15,6 @@ def configure_logger(
         screen_logging: bool = False,
         date_format: str = '%Y-%m-%d %H:%M:%S',
         message_format: str = '%(asctime)s [%(name)s] %(levelname)s %(message)s',
-        start_msg: str = '',
         max_bytes: int = 10485760,
         backup_counts: int = 5,
         ) -> None:
@@ -26,12 +25,11 @@ def configure_logger(
     screen_logging (False) - включить хендлер экрана
     info_file, debug_file, error_file- имена файлов для
     файловых хендлеров (если пустая строка - файловые хендлеры не создаются).
-    start_msg - строка, записываемая в лог при старте
     """
     if not isinstance(logger, logging.Logger):
         raise TypeError('logger must be a logging.Logger')
 
-    make_logger_dirs([info_file, debug_file, error_file])
+    make_logger_dirs((info_file, debug_file, error_file))
 
     # set level
     logger.setLevel(logging.DEBUG)
@@ -69,9 +67,6 @@ def configure_logger(
         file_error_handler.setFormatter(file_formatter)
         logger.addHandler(file_error_handler)
 
-    if start_msg:
-        logger.debug(start_msg)
-
 
 def get_logger(
         name,
@@ -81,7 +76,6 @@ def get_logger(
         screen_logging: bool = False,
         date_format: str = '%Y-%m-%d %H:%M:%S',
         message_format: str = '%(asctime)s [%(name)s] %(levelname)s %(message)s',
-        start_msg: str = '',
         max_bytes: int = 10485760,
         backup_counts: int = 5,
         ) -> object:
@@ -92,7 +86,6 @@ def get_logger(
     screen_logging (False) - включить хендлер экрана
     info_file, debug_file, error_file- имена файлов для
     файловых хендлеров (если пустая строка - файловые хендлеры не создаются).
-    start_msg - строка, записываемая в лог при старте
     """
 
     logger = logging.getLogger(name)
@@ -100,13 +93,13 @@ def get_logger(
     configure_logger(logger=logger, info_file=info_file, debug_file=debug_file,
                      error_file=error_file, screen_logging=screen_logging,
                      date_format=date_format, message_format=message_format,
-                     start_msg=start_msg, max_bytes=max_bytes,
-                     backup_counts=backup_counts)
+                     max_bytes=max_bytes, backup_counts=backup_counts)
 
     return logger
 
 
-def make_logger_dirs(logger_files: list):
+def make_logger_dirs(logger_files: tuple):
+    logger_files = tuple(filter(lambda f: f, logger_files))
+
     for logger_file in logger_files:
-        if logger_file:
-            Path(os.path.split(logger_file)[0]).mkdir(parents=True, exist_ok=True)
+        Path(os.path.split(logger_file)[0]).mkdir(parents=True, exist_ok=True)

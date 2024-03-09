@@ -1,64 +1,26 @@
-import datetime
+import zipfile
+import os
+
+from disk_file import DiskFile
+from datetime import datetime
+from human_format import format_bytes
 
 
-class BackupFile:
+class BackupFile(DiskFile):
     """
     BackupFile - base file object for each buckup file in the ring directory.
     """
     def __init__(self,
-                 file_name: str,    # file name in filesystem
-                 full_path: str,    # full path from without name of file
-                 size: int,         # file size in bytes
-                 date_modify: datetime.datetime,    # date modify in
-                                                    # datetime.datetime format
+                 path: str,
                  ):
+        DiskFile.__init__(self, path=path)
 
-        self.__name = str(file_name)        # file name
-        self.__full_path = str(full_path)   # full path without file name
-        self.__size = int(size)             # file size in bytes
-        self.__date_modify = date_modify    # date modify in datetime.datetime
-                                            # format
-
-    def __str__(self) -> str:
-        """
-        Возвращает имя файла
-        """
-        return self.__name
-
-    def get_file_name(self) -> str:
-        """
-        Возвращает имя файла
-        """
-        return self.__name
-
-    def get_full_path(self) -> str:
-        """
-        Возвращает полный путь к файлу
-        """
-        return self.__full_path
-
-    def get_date_modify(self) -> datetime.datetime:
-        """
-        Возвращает дату изменения файла
-        """
-        return self.__date_modify
-
-    def get_size(self) -> int:
-        """
-        Возвращает размер файла
-        """
-        return self.__size
-
-    def get_age(self) -> int:
-        """
-        Возвращает "возраст" файла в ПОЛНЫХ в днях,
-        т.е., если файлу 3 дня и 23 часа, то все равно полных дней вернется 3
-        """
-        date_now = datetime.datetime.now()
-        date_modify = self.__date_modify
-
-        age_seconds = (date_now - date_modify).total_seconds()
-        age = int(age_seconds / 60 / 60 / 24)
+    @property
+    def age(self,
+                date_now: datetime = datetime.now()
+                ) -> int:
+        """Возвращает "возраст" файла в ПОЛНЫХ в днях."""
+        age = (date_now - self.modification_date).days
 
         return age
 
@@ -104,7 +66,7 @@ class BackupFile:
         result = ''
 
         # creating result
-        if names == None:
+        if names is None:
             return False, result
 
         for name in names:
@@ -150,7 +112,7 @@ class BackupFile:
             print('Ошибка выполнения тестирования архива. Аварийный выход.')
             ok = False
 
-        if result == None:
+        if result is None:
             result = '\33[32mок!\33[37mТест успешно пройден.'
         else:
             ok = False
@@ -167,4 +129,4 @@ class BackupFile:
             print('Файл удален: {}'.format(self.__name))
         except Exception:
             self.__out('Ошибка при удалении файла {}'.format(self.__name),
-                          color='red')
+                       color='red')

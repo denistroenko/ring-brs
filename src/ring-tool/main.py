@@ -7,11 +7,11 @@ __version__ = '0.1.0'
 import sys
 import glob
 import sh
+from os.path import dirname
 from datetime import datetime
 
 import config
 import settings
-import get_app_dir
 from console import Console
 from human_format import format_bytes
 from printer import info_out
@@ -20,7 +20,7 @@ import ring_core as ring
 
 
 # Global
-APP_DIR = get_app_dir.get_app_dir()                              # path to app dir
+APP_DIR = dirname(__file__)  # path to app dir
 
 # !!! переместить папку с лог-файлами в /var/log/ring-brs/
 logger = get_logger('tool',
@@ -28,6 +28,7 @@ logger = get_logger('tool',
                     debug_file = f'{APP_DIR}/log/debug.log',
                     error_file = f'{APP_DIR}/log/error.log',
                     )
+logger.debug('hello!')
 # !!! нужен свой логгер для ядра?
 ring_logger = logger
 # Global objects
