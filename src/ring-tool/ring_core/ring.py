@@ -1,15 +1,39 @@
-"""
-ring module. Content basic classes.
-"""
+"""ring module. Content basic classes."""
+
+
 import datetime
 import time
 import os
 import zipfile
 import logging
-
+import functools
+from dataclasses import dataclass
 from .human_format import format_bytes
 from . import messages
-from .backup_file import BackupFile
+from .disk_file import DiskFile
+
+
+@dataclass
+class InfoPart:
+    """
+    Порция информации для передачи коллбэку во время выполнения длительных
+    операций.
+    """
+    info_type: str = 'info'  # info/start/end
+    title: str = ''
+    msg: str = ''
+
+
+def log(func, level: str = 'debug') -> None:
+    """
+    Декоратор для логирования.
+    """
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        pass
+
+    return wrapper
+
 
 class logger_wrapper:
     """
@@ -24,6 +48,8 @@ class logger_wrapper:
         if isinstance(logger, logging.Logger):
             self.__logger = logger
             self.__enable_logging = True
+        else:
+            raise TypeError('logging.logger only.')
 
     def debug(self, *args):
         if self.__enable_logging:
@@ -38,13 +64,138 @@ class logger_wrapper:
             self.__logger.error(*args)
 
 
+class BackupFile(DiskFile):
+    """
+    BackupFile - class for each buckup file in the ring directory.
+    """
+    def __init__(self, path: str):
+        DiskFile.__init__(self, path=path)
+
+    @property
+    def age(self,
+            date_now: datetime.datetime = datetime.datetime.now()
+            ) -> int:
+        """Возвращает "возраст" файла в ПОЛНЫХ в днях."""
+        age = (date_now - self.modification_date).days
+
+        return age
+
+    def get_content(self) -> (bool, str):
+        """
+        Возвращает содержимое архива и итог по числу файлов и объему
+        """
+        try:
+            zip_file = zipfile.ZipFile(self.__full_path, 'r')
+        except zipfile.BadZipfile:
+            return False, messages.ERROR_ZIP_FORMAT
+
+        # Name List of files inside archive
+        name_list = zip_file.namelist()
+
+        # Counters
+        files_count = 0
+        files_size = 0
+        files_compress_size = 0
+
+        # Create new Name List (w/o folders)
+        names = []
+
+        for line in name_list:
+            # if it is file
+            if len(line) > 0 and line[-1] != '/':
+                # append line to Name List
+                names.append(line)
+
+                # + files counter
+                files_count += 1
+
+                # get zip-info about curent file (line)
+                info = zip_file.getinfo(line)
+
+                # + total files size counter
+                files_size += info.file_size
+
+                # + total files compress counter
+                files_compress_size += info.compress_size
+
+        # init result
+        result = ''
+
+        # creating result
+        if names is None:
+            return False, result
+
+        for name in names:
+            result += name + '\n'
+
+        # for draw line
+        result += '-' * 55 + '\n'
+
+        # for total files count
+        result += '\33[35mИТОГО:\33[37m Файлов в архиве - '
+        result += str(files_count) + ' | '
+
+        # for total size
+        result += format_bytes(files_size)
+        result += ' >>> '
+        result += format_bytes(files_compress_size) + ' '
+
+        # for compress percents
+        if files_size > 0:
+            result += '\33[32m'
+            result += str(int(files_compress_size / files_size * 100))
+            result += '%' + '\33[37m'
+
+        return True, result
+
+    def zip_test(self) -> (bool, str):
+        """
+        Возвращает результат тестирования архива
+        """
+        ok = True
+        result = ''
+
+        try:
+            zip_file = zipfile.ZipFile(self.__full_path, 'r')
+        except zipfile.BadZipfile:
+            ok = False
+            result = 'Это не zip-файл!'
+            return ok, result
+
+        try:
+            result = zip_file.testzip()
+        except Exception:
+            print('Ошибка выполнения тестирования архива. Аварийный выход.')
+            ok = False
+
+        if result is None:
+            result = '\33[32mок!\33[37mТест успешно пройден.'
+        else:
+            ok = False
+
+        return ok, result
+
+    def delete_from_disk(self) -> (bool, str):
+        """
+        Удаляет файл с диска средствами ОС,
+        пишет об этом сообщение в консоль
+        """
+        try:
+            os.remove(self.__full_path)
+            print('Файл удален: {}'.format(self.__name))
+        except Exception:
+            self.__out('Ошибка при удалении файла {}'.format(self.__name),
+                       color='red')
+
+
 class Ring:
     """
     Archive ring. Analyze and manage of backup files.
     """
     def __init__(self,
-                 out: object=print,     # out def for info out
-                 logger: object=None,       # logger object (logging.Logger)
+                 out: object = print,          # callback for info out
+                 logger: object = None,        # logger object (logging.Logger)
+                 logger_level: str = 'debug',  # logging level
                  ):
 
         self.__total_files = 0  # Total files in Ring counter
@@ -54,7 +205,6 @@ class Ring:
         self.__logger = logger_wrapper(logger)  # logger
 
 
-### ### ### ring-br-system REFACTORED ### ### ###
     def __calculate(self) -> None:
         """
         Calculate of self.__total_files and self.__total_space
@@ -424,8 +574,6 @@ class Ring:
         self.__out(color='purple', msg='ИТОГО: ', end='')
         print(f'{total_files} файлов | ', end='')
         self.__out(color='green', msg=total_file_compression, end='')
-        print(format_bytes(total_file_sizes), end='')
-        self.__out(color='green', msg=' >>> ', end='')
         print(format_bytes(total_file_compress_sizes))
 
         # Если файлы есть в архиве.......
@@ -534,5 +682,3 @@ class Ring:
 
                 self.__out(msg='ok', color='green')
         return ok, result
-
-

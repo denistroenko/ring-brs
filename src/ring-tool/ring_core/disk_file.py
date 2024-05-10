@@ -4,19 +4,20 @@ from pwd import getpwuid
 
 
 class DiskFile:
+    """Abstract file in filesystem."""
     def __init__(self,
                  path: str,
-                 path_to_abspath: bool = False,
+                 path_to_abspath: bool = False,  # convert path to abspath
                  ):
-        # path of file
         if not os.path.isfile(path):
-            raise FileNotFoundError('%s not a file.' % path)
+            raise FileNotFoundError('"%s" - not a file.' % path)
 
+        # path of file
         self.__path = os.path.abspath(path) if path_to_abspath else path
 
-        self.__set_properties()
+        self.__load_properties()
 
-    def __set_properties(self):
+    def __load_properties(self):
         # stat from os.stat
         self.__stat = os.stat(self.__path)
 
@@ -34,19 +35,6 @@ class DiskFile:
 
         # return modification date on Datetime
         return datetime.datetime.fromtimestamp(st_mtime)
-
-    def get_timedelta(self,
-                      from_date: datetime.datetime = None,
-                      ) -> datetime.timedelta:
-        """
-        Return datetime.timedelta of from_date minus modification date of file.
-        """
-        from_date = from_date if from_date else self.__from_date
-
-        modification_date = datetime.datetime.fromtimestamp(
-                self.__stat.st_mtime)
-
-        return from_date - modification_date
 
     @property
     def abspath(self) -> str:
@@ -101,3 +89,21 @@ class DiskFile:
     def gid(self) -> int:
         """Return owner gid if file."""
         return self.__stat.st_gid
+
+    def get_timedelta(self,
+                      from_date: datetime.datetime = None,
+                      ) -> datetime.timedelta:
+        """
+        Return datetime.timedelta of from_date minus modification date of file.
+        """
+        from_date = from_date if from_date else self.__from_date
+
+        # Проверка соответствия класса
+        if not isinstance(from_date, datetime.datetime):
+            raise TypeError('datetime.datetime only.')
+
+        # Преобразование из stat-таймштампа
+        modification_date = datetime.datetime.fromtimestamp(
+                self.__stat.st_mtime)
+
+        return from_date - modification_date

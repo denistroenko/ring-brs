@@ -1,7 +1,7 @@
 """
 Default settings module for ring tool
 """
-import args_parser
+import parser as args_parser
 
 # !!! разделить на settings core|tool
 # Default config settings

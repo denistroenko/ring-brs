@@ -187,12 +187,5 @@ def configure(parser: object) -> None:
                                 )
 
 
-def print_parsed_args():
-    """
-    Print parse_args
-    """
-    print(parser.parse_args())
-
-
 if __name__ != '__main__':
     configure(parser)
