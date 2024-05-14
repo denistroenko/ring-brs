@@ -9,6 +9,7 @@ import glob
 import sh
 from os.path import dirname
 from datetime import datetime
+from dataclasses import dataclass
 
 import config
 import settings
@@ -35,6 +36,18 @@ ring_logger = logger
 console = Console()                                     # console object
 config = config.Config()                                # global config
 ring = ring.Ring(out=info_out, logger=ring_logger)      # ring object
+
+
+@dataclass
+class Colors:
+    RED: str = 'red'
+    BLUE: str = 'blue'
+    GREEN: str = 'green'
+    YELLOW: str = 'yellow'
+    WHITE: str = 'white'
+    BLACK: str = 'black'
+    TURQUOISE: str = 'turquoise'
+    PURPLE: str = 'black'
 
 
 ### ### ### ring-br-system REFACTORED ### ### ###

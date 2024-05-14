@@ -4,10 +4,15 @@ from pwd import getpwuid
 
 
 class DiskFile:
-    """Abstract file in filesystem."""
+    """Abstract file in filesystem.
+    parameters: path - path to file (dirname+basename), path_to_abspath -
+    convert relavive path to absolute path in <obj>.path property.
+    """
     def __init__(self,
-                 path: str,
-                 path_to_abspath: bool = False,  # convert path to abspath
+                 path: str,  # Path to file (dirname+basename),
+                             # it can be relative or absolute.
+                 path_to_abspath: bool = False,
+                             # convert relative to absolute.
                  ):
         if not os.path.isfile(path):
             raise FileNotFoundError('"%s" - not a file.' % path)
@@ -18,6 +23,9 @@ class DiskFile:
         self.__load_properties()
 
     def __load_properties(self):
+        """
+        Load object properties
+        """
         # stat from os.stat
         self.__stat = os.stat(self.__path)
 
@@ -25,56 +33,62 @@ class DiskFile:
         self.__from_date = datetime.datetime.now()
 
     def update(self):
-        self.__set_properties()
+        """Update files properties (reread from disk)"""
+        self.__load_properties()
 
     @property
     def modification_date(self) -> datetime.datetime:
-        """Return modification date of file on datetime.datetime object."""
+        """Returns modification date of file on datetime.datetime object."""
         # modification date on timestamp
         st_mtime = self.__stat.st_mtime
 
-        # return modification date on Datetime
+        # Returns modification date on Datetime
         return datetime.datetime.fromtimestamp(st_mtime)
 
     @property
     def abspath(self) -> str:
-        """Always return abspath of file."""
+        """Always returns abspath of file."""
         return os.path.abspath(self.__path)
 
     @property
     def path(self) -> str:
         """
-        Return abspath (path_to_abspath = True) or path as is
+        Returns abspath (path_to_abspath = True) or path as is
         (path_to_abspath = False) for file.
         """
         return self.__path
 
     @property
     def basename(self) -> str:
+        """Returns basename of file (w/o dirname)"""
         return os.path.basename(self.__path)
 
     @property
     def dirname(self) -> str:
+        """
+        Returns the name of the directory containing the file.
+        It can also be an empty string if the file is in the current folder
+        """
         return os.path.dirname(self.__path)
 
     @property
     def size(self) -> int:
-        """Return size of file on bytes."""
+        """Returns size of file on bytes."""
         return self.__stat.st_size
 
     @property
     def permissions(self) -> str:
-        """Return permissions of file. For example: '755'."""
+        """Returns permissions of file. For example: '755'."""
         return oct(self.__stat.st_mode)[-3:]
 
     @property
     def mode(self) -> int:
-        """Return file mode as int."""
+        """Returns file mode as int."""
         return self.__stat.st_mode
 
     @property
     def owner(self) -> str:
-        """Return owner (login) of file."""
+        """Returns owner (login) of file."""
         try:
             return getpwuid(self.__stat.st_uid).pw_name
         except KeyError:
@@ -82,27 +96,27 @@ class DiskFile:
 
     @property
     def uid(self) -> int:
-        """Return owner uid of file."""
+        """Returns owner uid of file."""
         return self.__stat.st_uid
 
     @property
     def gid(self) -> int:
-        """Return owner gid if file."""
+        """Returns owner gid if file."""
         return self.__stat.st_gid
 
     def get_timedelta(self,
                       from_date: datetime.datetime = None,
                       ) -> datetime.timedelta:
         """
-        Return datetime.timedelta of from_date minus modification date of file.
+        Returns datetime.timedelta of from_date minus modification date of file
         """
         from_date = from_date if from_date else self.__from_date
 
-        # Проверка соответствия класса
+        # check class
         if not isinstance(from_date, datetime.datetime):
             raise TypeError('datetime.datetime only.')
 
-        # Преобразование из stat-таймштампа
+        # convert stat datastamp to datetime.datetime
         modification_date = datetime.datetime.fromtimestamp(
                 self.__stat.st_mtime)
 
