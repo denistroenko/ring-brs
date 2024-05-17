@@ -8,7 +8,7 @@ from ring_core import Ring
 
 __version__ = '0.1.0'
 
-from .ring import Ring, BackupFile
+from .ring import Ring
 
 
 __all__ = Ring

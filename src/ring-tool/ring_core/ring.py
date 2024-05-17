@@ -85,7 +85,7 @@ class BackupFile(DiskFile):
         DiskFile.__init__(self, path=path)
 
         self.__files_list = []          # список файлов в архиве
-        self.__calculated = False       # признак вычесленных ленивых данных
+        self.__calculated = False       # признак вычесленных данных
 
         self.__files_size = 0           # размер всех файлов без компрессии
         self.__files_compress_size = 0  # размер всех файлов с компрессией
@@ -97,6 +97,7 @@ class BackupFile(DiskFile):
         Декоратор предварительно проверяет загружена ли информация о zip-файле.
         Если нет - загружает, и только затем вызывает сл. функцию.
         """
+        @functools.wraps(func)
         def wrapper(self):
             if not self.__calculated:
                 self.__load_properties()
@@ -184,7 +185,7 @@ class BackupFile(DiskFile):
 
     def test(self) -> None | str:
         """
-        Возвращает результат тестирования архива либо текст ошибки
+        Возвращает None если тест архива пройден, либо текст ошибки
         """
         if not zipfile.is_zipfile(self.path):
             return messages.ERROR_ZIP_FORMAT
@@ -201,66 +202,46 @@ class BackupFile(DiskFile):
         return result
 
     def update(self) -> None:
+        """ reload all object properties (re-read file) """
         super().update()
         self.__load_properties()
 
 
 class Ring:
     """
-    Archive ring. Analyze and manage of backup files.
+    Abstract archive folder 'ring'. Analyze and manage of backup files.
     """
     def __init__(self,
-                 out: object = print,          # callback for info out
-                 logger: object = None,        # logger object (logging.Logger)
-                 logger_level: str = 'debug',  # logging level
+                 out_func: object|None = None,  # callback для вывода статуса
+                 logger: logging.Logger|None = None,  # logger
                  ):
-
-        self.__total_files = 0  # Total files in Ring counter
-        self.__total_space = 0  # Total Ring space counter
-        self.__files = []       # Ring files list
-        self.__out = out        # out function for info return
-
+        self.__files = []           # Ring files list
+        self.__out_func = out_func  # out function for info return
         self.__logger = logger_wrapper(logger)  # logger
 
+    # decorator
+    def _out(func):
+        @functools.wraps(func)
+        def wrapper(self, *args, **kwargs):
+            if self.__out_func:
+                self.__out_func(func(*args, **kwargs))
+        return wrapper
 
-    def __calculate(self) -> None:
-        """
-        Calculate of self.__total_files and self.__total_space
-        """
-        self.__total_files = int(len(self.__files))
-        self.__total_space = 0
-        for backup_file in self.__files:
-            self.__total_space += backup_file.get_size()
-
-    def __append(self, file_object: object) -> None:
-        """
-        Append backup file to ring
-        """
-        self.__files.append(file_object)
-        self.__calculate()
-
-    def sort(self) -> None:
+    def __sort(self) -> None:
         """
         Sort list in self.__files by date modify
         """
         sorted_list = sorted(self.__files,
-                key=lambda backup_file: backup_file.get_date_modify())
+                key=lambda f: f.modification_date)
 
         self.__files = sorted_list
 
-    def clear(self) -> None:
-        """
-        Clear files list. The ring becomes empty.
-        """
-        self.__files = []
-        self.__calculate()
-
-    def load(self, path: str, prefix: str, show_excluded: bool=True) -> None:
+    def __load(self, abspath: str, prefix: str, show_excluded: bool=True) -> None:
         """
         Загружает список файлов в атрибут __files и информацию о них
         непосредственно из указанной папки.
         """
-        self.__path = path            # Full path to ring dir
+        self.__path = abspath            # Full path to ring dir
         self.__files_prefix = prefix  # Name file prefix for include. '' - all
         self.__show_excluded = show_excluded  # show excluded files (if the
                                               # files doesn't match the prefix)
@@ -317,7 +298,15 @@ class Ring:
             print('Количество:', excluded_files_count, end='; ')
             print('Общий объем:', excluded_files_size)
 
-        self.__calculate()
+    @property
+    def total_files(self) -> int:
+        """ returns total files count """
+        return len(self.__files)
+
+    @property
+    def total_space(self) -> int:
+        """ returns total files size in bytes """
+        return sum([f.size for f in self.__files])
 
     def cut_by_count(self, count: int):
         """
@@ -327,8 +316,6 @@ class Ring:
         while len(self.__files) > count:
             self.__files[0].delete_from_disk()
             self.__files.pop(0)
-
-        self.__calculate()
 
     def cut_by_age(self, max_age: int):
         """
@@ -341,8 +328,6 @@ class Ring:
             self.__files[0].delete_from_disk()
             self.__files.pop(0)
 
-        self.__calculate()
-
     def cut_by_space(self, gigabytes: int):
         """
         Обрезает кольцо архивов в ring-папке по объему
@@ -352,7 +337,6 @@ class Ring:
         while self.__total_space > gigabytes * 1024**3:
             self.__files[0].delete_from_disk()
             self.__files.pop(0)
-            self.__calculate()
 
     def kill(self, file_index: int):
         """
@@ -386,12 +370,6 @@ class Ring:
         Возвращает текущий совокупный объем файлов в ring-папке
         """
         return self.__total_space
-
-    def get_total_files(self):
-        """
-        Возвращает количество файлов в ring-папке
-        """
-        return self.__total_files
 
     def new_archive(
             self,
