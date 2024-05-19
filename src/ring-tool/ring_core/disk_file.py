@@ -15,7 +15,7 @@ class DiskFile:
                              # convert relative to absolute.
                  ):
         if not os.path.isfile(path):
-            raise FileNotFoundError('"%s" - not a file.' % path)
+            raise FileNotFoundError('"%s" - not a file' % path)
 
         # path of file
         self.__path = os.path.abspath(path) if path_to_abspath else path

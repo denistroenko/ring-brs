@@ -25,25 +25,6 @@ def to_dict(func, key: str = ''):
     return wrapper
 
 
-def log(func, logger: logging.Logger) -> None:
-    """ декоратор для логирования """
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        # original result
-        func_result = func()
-
-        # logging
-        logger.log(logger.level,
-                   'run func %s, result: %s' % (func.__name__, func_result),
-                   *args,
-                   **kwargs)
-
-        # returns original result
-        return func_result
-
-    return wrapper
-
-
 class logger_wrapper:
     """
     Wrapper for logger.
@@ -84,7 +65,7 @@ class BackupFile(DiskFile):
     def __init__(self, path: str) -> None:
         DiskFile.__init__(self, path=path)
 
-        self.__files_list = []          # список файлов в архиве
+        self.__namelist = []            # список файлов в архиве
         self.__calculated = False       # признак вычесленных данных
 
         self.__files_size = 0           # размер всех файлов без компрессии
@@ -92,7 +73,7 @@ class BackupFile(DiskFile):
         self.__ratio = 1                # коэффициент сжатия
 
     # decorator
-    def __calculate(func):
+    def __calculate(func) -> None:
         """
         Декоратор предварительно проверяет загружена ли информация о zip-файле.
         Если нет - загружает, и только затем вызывает сл. функцию.
@@ -116,7 +97,7 @@ class BackupFile(DiskFile):
             name_list = zip_file.namelist()
 
         # список фйлов в архиве
-        self.__files_list = list(
+        self.__namelist = list(
             # исключить строки, оканчивающиеся на символ /
             filter(lambda e: len(e) > 0 and e[-1] != '/', name_list)
         )
@@ -125,7 +106,7 @@ class BackupFile(DiskFile):
         files_size = 0
         files_compress_size = 0
 
-        for element in self.__files_list:
+        for element in self.__namelist:
             # get zip-info about curent file (line)
             info = zip_file.getinfo(element)
 
@@ -144,9 +125,9 @@ class BackupFile(DiskFile):
 
     @property
     @__calculate
-    def files_list(self) -> list:
-        """ returns files list """
-        return self.__files_list
+    def namelist(self) -> list[str]:
+        """ Return a list of file names in the archive """
+        return self.__namelist
 
     @property
     @__calculate
@@ -169,10 +150,10 @@ class BackupFile(DiskFile):
     @property
     def files_count(self) -> int:
         """ returns count of files """
-        return len(self.__files_list)
+        return len(self.__namelist)
 
     @property
-    def is_zipfile(self):
+    def is_zipfile(self) -> bool:
         """ returns True if it is a valid ZIP file. Else returns False """
         return zipfile.is_zipfile(self.path)
 
@@ -192,14 +173,12 @@ class BackupFile(DiskFile):
 
         with zipfile.ZipFile(self.path, 'r') as zip_file:
             try:
-                result = zip_file.testzip()
+                error_message = zip_file.testzip()
             except Exception:
                 return messages.ERROR_ZIP_TESTING
 
-        if result:
-            result = messages.ERROR_ZIP_CRC
-
-        return result
+        if error_message:
+            return messages.ERROR_ZIP_CRC.format(error_message)
 
     def update(self) -> None:
         """ reload all object properties (re-read file) """
@@ -212,91 +191,113 @@ class Ring:
     Abstract archive folder 'ring'. Analyze and manage of backup files.
     """
     def __init__(self,
-                 out_func: object|None = None,  # callback для вывода статуса
-                 logger: logging.Logger|None = None,  # logger
-                 ):
-        self.__files = []           # Ring files list
+                 path: str,                       # path or abspath
+                 prefix: str = '',                # prefix for file names
+                 out_func: object | None = None,  # callback для вывода статуса
+                 logger: logging.Logger | None = None,  # logger
+                 ) -> None:
+
+        self.__abspath = os.path.abspath(path)  # apspath to ring dir
+        self.__prefix = prefix  # Name file prefix for include. '' - all
+        self.__files = []                       # Ring files list
+        self.__excluded_files = []              # Excluded files by prefix
+
         self.__out_func = out_func  # out function for info return
         self.__logger = logger_wrapper(logger)  # logger
 
+        self.__set_infokeys()
+        self.__load()
+
     # decorator
-    def _out(func):
+    def __log(func):
+        """ декоратор логирования для отладки (debug) """
         @functools.wraps(func)
         def wrapper(self, *args, **kwargs):
-            if self.__out_func:
-                self.__out_func(func(*args, **kwargs))
+            # logging
+            self.__logger.debug(
+                    f'TRACE called instance Ring.{func.__name__}() width {args}, {kwargs}')
+
+            # original result
+            func_result = func(*args, **kwargs)
+
+            # logging
+            self.__logger.debug(
+                    f'TRACE called instance Ring.{func.__name__}() returned {func_result}')
+
+            # returns original result
+            return func_result
+
         return wrapper
 
-    def __sort(self) -> None:
-        """
-        Sort list in self.__files by date modify
-        """
-        sorted_list = sorted(self.__files,
-                key=lambda f: f.modification_date)
+    def __set_infokeys(self):
+        class InfoKeys:
+            MESSAGE = 'message'
+            FILENAME = 'filename'
+            WORKING = 'working'
+            OK = 'ok'
+            ERROR = 'error'
 
+        self.InfoKeys = InfoKeys
+
+    def _out(self, msg: str, key: str = None) -> None:
+        """ отправляет колбэку, указанному при создании экземпляра Ring
+        информацию о статусе длительных заданий """
+        # если был указан коллбэк при создании экземпляра Ring, он будет
+        # вызван, и ему будет передан аргумент типа словарь. В словаре
+        # 1 элемент: key - тип сообщения, значение - сообщение
+        if not key:
+            key = self.InfoKeys.MESSAGE
+
+        if self.__out_func:
+            self.__out_func({key:msg})
+
+    def __sort(self) -> None:
+        """ Sort list in self.__files by date modify """
+        sorted_list = sorted(self.__files,
+                             key=lambda f: f.modification_date)
         self.__files = sorted_list
 
-    def __load(self, abspath: str, prefix: str, show_excluded: bool=True) -> None:
+    def __load(self)  -> None:
+        """ Загружает список файлов в __files """
+
+        # Функция определяет, соответствует ли имя файла префиксу
+        def prefix_match(file_name: str, prefix: str) -> bool:
+            return file_name[:len(self.__prefix)] == self.__prefix
+
+        # Общий список файлов в директории (попадут и папки и ссылки)
+        dir_list = os.listdir(self.__abspath)
+
+        # Оставить только файлы
+        file_list = [line for line in dir_list if os.path.isfile(line)]
+
+        # в списке __files сохранить объекты файлов по префиксу
+        self.__files = [BackupFile(f) for f in file_list
+                if prefix_match(f, self.__prefix)]
+
+        # в списке __excluded_files сохранить объекты файлов не по префиксу
+        self.__excluded_files = [BackupFile(f) for f in file_list
+                if not prefix_match(f, self.__prefix)]
+
+        self.__sort()
+
+    @__log
+    def __delete_file(self, index: int) -> None | str:
         """
-        Загружает список файлов в атрибут __files и информацию о них
-        непосредственно из указанной папки.
+            Удаляет файл средствами ОС физически. Исключает из списка __files
+            Возвращает None если нет ошибок, или текст ошибки
         """
-        self.__path = abspath            # Full path to ring dir
-        self.__files_prefix = prefix  # Name file prefix for include. '' - all
-        self.__show_excluded = show_excluded  # show excluded files (if the
-                                              # files doesn't match the prefix)
-        # Get file list from OS
-        all_files_list = os.listdir(self.__path)
+        try:
+            backup_file = self.__files[index]
+        except IndexError:
+            return messages.FILE_NUMBER_NOT_EXIST.format(index + 1)
 
-        # init
-        excluded_files_count = 0
-        excluded_files_size = 0
+        try:
+            os.remove(backup_file.abspath)
+        except Exception as e:
+            return messages.ERROR_DELETING_FILE.format(
+                    backup_file.abspath, f'{e} {type(e)}')
 
-        for file_name in all_files_list:
-            full_path = self.__path + file_name
-
-            # Получаем объем файла средствами ОС
-            size = os.path.getsize(full_path)
-
-            # Если файл соотв. префиксу и это файл, а не папка
-            if file_name[:len(self.__files_prefix)] == self.__files_prefix \
-                    and os.path.isfile(full_path):
-
-                # Получаем дату изм. файла средствами ОС
-                date_modify = os.path.getmtime(full_path)
-
-                # Преобразуем в локальное время (будет строка)
-                date_modify = time.ctime(date_modify)
-
-                # Преобразуем в datetime.datetime
-                date_modify = datetime.datetime.strptime(
-                        date_modify, "%a %b %d %H:%M:%S %Y")
-
-                # Создать объект BackupFile
-                file = BackupFile(file_name=file_name,
-                                full_path=full_path,
-                                size=size,
-                                date_modify=date_modify)
-
-                # Присоединить файл (вызывается метод)
-                self.__append(file)
-
-                continue
-
-            # Иначе показать, что файл исключен, если show_excluded
-            if show_excluded:
-                print('Исключен по префиксу:', file_name)
-
-            # excluded files count and size counters
-            excluded_files_count += 1
-            excluded_files_size += size
-
-        # Show excluded files info
-        if excluded_files_count > 0:
-            excluded_files_size = format_bytes(excluded_files_size)
-            print('Исключенные по префиксу файлы в папке:')
-            print('Количество:', excluded_files_count, end='; ')
-            print('Общий объем:', excluded_files_size)
+        self.__files.pop(index)
 
     @property
     def total_files(self) -> int:
@@ -308,14 +309,33 @@ class Ring:
         """ returns total files size in bytes """
         return sum([f.size for f in self.__files])
 
-    def cut_by_count(self, count: int):
+    @__log
+    def cut_by_count(self, count: int) -> None | str:
         """
         Обрезает кольцо архивов в ring-папке по количеству файлов
-        (лишние файлы удаляются физически с диска от старых к новым)
+        (лишние файлы удаляются физически с диска от старых к новым).
+        Возвращает None в случае успеха или текст ошибки.
         """
+        if count < 0:
+            return messages.BAD_CUT_COUNT
+
         while len(self.__files) > count:
-            self.__files[0].delete_from_disk()
-            self.__files.pop(0)
+            self._out(messages.DELETING_FILE)
+            self._out(self.__files[0].basename, self.InfoKeys.FILENAME)
+            self._out('', self.InfoKeys.WORKING)
+
+            # удалить файл (вызвать метод) и сохранить сообщение
+            error_message = self.__delete_file(0)
+
+            if error_message:
+                self._out('', self.InfoKeys.ERROR)
+                return error_message
+
+            self._out('', self.InfoKeys.OK)
+
+
+
+
 
     def cut_by_age(self, max_age: int):
         """
@@ -365,11 +385,8 @@ class Ring:
         """
         return self.__files
 
-    def get_total_space(self) -> int:
-        """
-        Возвращает текущий совокупный объем файлов в ring-папке
-        """
-        return self.__total_space
+    def get_excluded_files(self) -> [object, ...]:
+        pass
 
     def new_archive(
             self,
