@@ -229,6 +229,7 @@ class Ring:
 
         return wrapper
 
+    @__log
     def __set_infokeys(self):
         class InfoKeys:
             MESSAGE = 'message'
@@ -239,6 +240,7 @@ class Ring:
 
         self.InfoKeys = InfoKeys
 
+    @__log
     def _out(self, msg: str, key: str = None) -> None:
         """ отправляет колбэку, указанному при создании экземпляра Ring
         информацию о статусе длительных заданий """
@@ -251,12 +253,14 @@ class Ring:
         if self.__out_func:
             self.__out_func({key:msg})
 
+    @__log
     def __sort(self) -> None:
         """ Sort list in self.__files by date modify """
         sorted_list = sorted(self.__files,
                              key=lambda f: f.modification_date)
         self.__files = sorted_list
 
+    @__log
     def __load(self)  -> None:
         """ Загружает список файлов в __files """
 
@@ -291,20 +295,31 @@ class Ring:
         except IndexError:
             return messages.FILE_NUMBER_NOT_EXIST.format(index + 1)
 
+        # отправить сообщения о статусе в коллбэк
+        self._out(messages.DELETING_FILE)
+        self._out(backup_file.basename, self.InfoKeys.FILENAME)
+        self._out('', self.InfoKeys.WORKING)
+
         try:
+            # удалить файл
             os.remove(backup_file.abspath)
         except Exception as e:
+            self._out('', self.InfoKeys.ERROR)
             return messages.ERROR_DELETING_FILE.format(
                     backup_file.abspath, f'{e} {type(e)}')
 
         self.__files.pop(index)
 
+        self._out('', self.InfoKeys.OK)
+
     @property
+    @__log
     def total_files(self) -> int:
         """ returns total files count """
         return len(self.__files)
 
     @property
+    @__log
     def total_space(self) -> int:
         """ returns total files size in bytes """
         return sum([f.size for f in self.__files])
@@ -316,37 +331,32 @@ class Ring:
         (лишние файлы удаляются физически с диска от старых к новым).
         Возвращает None в случае успеха или текст ошибки.
         """
-        if count < 0:
+        if count < 1:
             return messages.BAD_CUT_COUNT
 
         while len(self.__files) > count:
-            self._out(messages.DELETING_FILE)
-            self._out(self.__files[0].basename, self.InfoKeys.FILENAME)
-            self._out('', self.InfoKeys.WORKING)
-
-            # удалить файл (вызвать метод) и сохранить сообщение
             error_message = self.__delete_file(0)
-
             if error_message:
-                self._out('', self.InfoKeys.ERROR)
                 return error_message
 
-            self._out('', self.InfoKeys.OK)
-
-
-
-
-
-    def cut_by_age(self, max_age: int):
+    @__log
+    def cut_by_age(self, age: int) -> None | str:
         """
         Обрезает кольцо архивов в ring-папке по возрасту файлов
-        (файлы, старше указанного возраста в днях,
-        удаляются физически с диска)
+        (файлы, старше указанного возраста в днях, удаляются с диска).
+        Возвращает None в случае успеха или текст ошибки.
         """
-        while len(self.__files) > 0 and \
-                self.__files[0].get_age() > max_age:
-            self.__files[0].delete_from_disk()
-            self.__files.pop(0)
+        if age < 0:
+            return messages.BAD_CUT_AGE
+
+        while len(self.__files) > 0 and self.__files[0].age > age:
+            error_message = self.__delete_file(0)
+            if error_message:
+                return error_message
+
+
+
+
 
     def cut_by_space(self, gigabytes: int):
         """
