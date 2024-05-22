@@ -10,52 +10,11 @@ import os
 import zipfile
 import logging
 import functools
+from copy import deepcopy
 
 from .human_format import format_bytes
 from . import messages
 from .disk_file import DiskFile
-
-
-def to_dict(func, key: str = ''):
-    """ декоратор для преобразования в словарь с одним ключем:значением """
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        func_result = func(*args, **kwargs)
-        return {key: func_result}
-    return wrapper
-
-
-class logger_wrapper:
-    """
-    Wrapper for logger.
-    """
-    def __init__(self, logger: object = None) -> None:
-        # defaults
-        self.__enable_logging = False   # enabled logging (default disabled)
-        self.__logger = None            # logger object (logging.Logger)
-                                        # or None (default None)
-        # check and set logger
-        if isinstance(logger, logging.Logger):
-            self.__logger = logger
-            self.__enable_logging = True
-        else:
-            raise TypeError('logging.logger only.')
-
-    def debug(self, *args, **kwargs):
-        if self.__enable_logging:
-            self.__logger.debug(*args, **kwargs)
-
-    def info(self, *args, **kwargs):
-        if self.__enable_logging:
-            self.__logger.info(*args, **kwargs)
-
-    def error(self, *args, **kwargs):
-        if self.__enable_logging:
-            self.__logger.error(*args, **kwargs)
-
-    def log(self, *args, **kwargs):
-        if self.__enable_logging:
-            self.__logger.log(*args, **kwargs)
 
 
 class BackupFile(DiskFile):
@@ -203,44 +162,18 @@ class Ring:
         self.__excluded_files = []              # Excluded files by prefix
 
         self.__out_func = out_func  # out function for info return
-        self.__logger = logger_wrapper(logger)  # logger
 
-        self.__set_infokeys()
+        # check and set logger
+        self.__logger = None
+        if logger:
+            if isinstance(logger, logging.Logger):
+                self.__logger = logger
+            else:
+                raise TypeError('logging.logger only')
+
         self.__load()
 
-    # decorator
-    def __log(func):
-        """ декоратор логирования для отладки (debug) """
-        @functools.wraps(func)
-        def wrapper(self, *args, **kwargs):
-            # logging
-            self.__logger.debug(
-                    f'TRACE called instance Ring.{func.__name__}() width {args}, {kwargs}')
 
-            # original result
-            func_result = func(*args, **kwargs)
-
-            # logging
-            self.__logger.debug(
-                    f'TRACE called instance Ring.{func.__name__}() returned {func_result}')
-
-            # returns original result
-            return func_result
-
-        return wrapper
-
-    @__log
-    def __set_infokeys(self):
-        class InfoKeys:
-            MESSAGE = 'message'
-            FILENAME = 'filename'
-            WORKING = 'working'
-            OK = 'ok'
-            ERROR = 'error'
-
-        self.InfoKeys = InfoKeys
-
-    @__log
     def _out(self, msg: str, key: str = None) -> None:
         """ отправляет колбэку, указанному при создании экземпляра Ring
         информацию о статусе длительных заданий """
@@ -249,42 +182,48 @@ class Ring:
         # 1 элемент: key - тип сообщения, значение - сообщение
         if not key:
             key = self.InfoKeys.MESSAGE
-
+        info = key, msg
+        print(info)
         if self.__out_func:
-            self.__out_func({key:msg})
+            self.__out_func(info)
 
-    @__log
     def __sort(self) -> None:
-        """ Sort list in self.__files by date modify """
-        sorted_list = sorted(self.__files,
+        """ Sort lists __files and __excluded_files by date modify """
+        self.__files = sorted(self.__files,
                              key=lambda f: f.modification_date)
-        self.__files = sorted_list
 
-    @__log
-    def __load(self)  -> None:
-        """ Загружает список файлов в __files """
+        self.__excluded_files = sorted(self.__excluded_files,
+                             key=lambda f: f.modification_date)
+
+    def __load(self) -> None:
+        """
+        Загружает список файлов в __files и исключенных файлов в
+        __excluded_files. Сортирует от старого к новому backup-файлу
+        эти списки.
+        """
 
         # Функция определяет, соответствует ли имя файла префиксу
         def prefix_match(file_name: str, prefix: str) -> bool:
             return file_name[:len(self.__prefix)] == self.__prefix
 
         # Общий список файлов в директории (попадут и папки и ссылки)
-        dir_list = os.listdir(self.__abspath)
+        dir_list: [str, ...] = os.listdir(self.__abspath)
 
         # Оставить только файлы
-        file_list = [line for line in dir_list if os.path.isfile(line)]
+        file_list: [str, ...] = list([element for element in dir_list
+                if os.path.isfile(os.path.join(self.__abspath, element))])
 
-        # в списке __files сохранить объекты файлов по префиксу
-        self.__files = [BackupFile(f) for f in file_list
-                if prefix_match(f, self.__prefix)]
+        # в списке __files сохранить объекты файлов, соответствующие префиксу
+        self.__files = [BackupFile(os.path.join(self.__abspath, f))
+                for f in file_list if prefix_match(f, self.__prefix)]
 
-        # в списке __excluded_files сохранить объекты файлов не по префиксу
-        self.__excluded_files = [BackupFile(f) for f in file_list
-                if not prefix_match(f, self.__prefix)]
+        # в списке __excluded_files сохранить объекты файлов, не
+        # соответствующие префиксу
+        self.__excluded_files = [BackupFile(os.path.join(self.__abspath, f))
+                for f in file_list if not prefix_match(f, self.__prefix)]
 
         self.__sort()
 
-    @__log
     def __delete_file(self, index: int) -> None | str:
         """
             Удаляет файл средствами ОС физически. Исключает из списка __files
@@ -313,90 +252,168 @@ class Ring:
         self._out('', self.InfoKeys.OK)
 
     @property
-    @__log
-    def total_files(self) -> int:
+    def InfoKeys(self):
+        class InfoKeysDefaults:
+            MESSAGE = 'message'
+            FILENAME = 'filename'
+            WORKING = 'working'
+            OK = 'ok'
+            ERROR = 'error'
+
+        return InfoKeysDefaults
+
+    @property
+    def abspath(self):
+        return self.__abspath
+
+    @property
+    def files_count(self) -> int:
         """ returns total files count """
         return len(self.__files)
 
     @property
-    @__log
-    def total_space(self) -> int:
+    def files_size(self) -> int:
         """ returns total files size in bytes """
         return sum([f.size for f in self.__files])
 
-    @__log
-    def cut_by_count(self, count: int) -> None | str:
+    @property
+    def excluded_files_count(self) -> int:
+        """ returns total excluded files count """
+        return len(self.__excluded_files)
+
+    @property
+    def excluded_files_size(self) -> int:
+        """ returns total excluded files size in bytes """
+        return sum([f.size for f in self.__excluded_files])
+
+    def cut_count(self, count: int) -> None | str:
         """
         Обрезает кольцо архивов в ring-папке по количеству файлов
-        (лишние файлы удаляются физически с диска от старых к новым).
+        (лишние файлы удаляются с диска от старых к новым).
+
         Возвращает None в случае успеха или текст ошибки.
+        count - количество файлов.
         """
-        if count < 1:
-            return messages.BAD_CUT_COUNT
+        if count < 0:
+            return messages.BAD_COUNT
 
         while len(self.__files) > count:
-            error_message = self.__delete_file(0)
+            error_message = self.__delete_file(index=0)
             if error_message:
                 return error_message
 
-    @__log
-    def cut_by_age(self, age: int) -> None | str:
+    def cut_age(self, age: int) -> None | str:
         """
         Обрезает кольцо архивов в ring-папке по возрасту файлов
         (файлы, старше указанного возраста в днях, удаляются с диска).
+
         Возвращает None в случае успеха или текст ошибки.
+        age - возраст в днях.
         """
         if age < 0:
-            return messages.BAD_CUT_AGE
+            return messages.BAD_AGE
 
         while len(self.__files) > 0 and self.__files[0].age > age:
-            error_message = self.__delete_file(0)
+            error_message = self.__delete_file(index=0)
             if error_message:
                 return error_message
 
-
-
-
-
-    def cut_by_space(self, gigabytes: int):
+    def cut_space(self, space: int) -> None | str:
         """
         Обрезает кольцо архивов в ring-папке по объему
-        (файлы удаляются физически с диска до тех пор, пока их совокупный
-        объем не будет меньше или равен переданному)
+        (файлы удаляются с диска до тех пор, пока их совокупный
+        объем не будет меньше или равен переданному).
+
+        Возвращает None в случае успеха или текст ошибки.
+        space - совокупный объем в гигабайтах.
         """
-        while self.__total_space > gigabytes * 1024**3:
-            self.__files[0].delete_from_disk()
-            self.__files.pop(0)
+        if space < 0:
+            return messages.BAD_SPACE
 
-    def kill(self, file_index: int):
+        while self.files_size > space * 1024**3:
+            error_message = self.__delete_file(index=0)
+            if error_message:
+                return error_message
+
+    def delete_file(self, index: int) -> None | str:
         """
-        Физически удаляет файл с диска (с указанным индексом)
+        Физически удаляет файл с диска.
+
+        Возвращает None в случае успеха или текст ошибки.
+        index - индекс файла.
         """
-        ok = True
-        result = ''
-
-        try:
-            killing_file = self.__files[file_index]
-        except IndexError:  # Обработка исключения, если неверно передан индекс
-            ok = False
-            result = messages.FILE_NUMBER_NOT_EXIST.format(file_index + 1)
-            return ok, result
-
-        print('Удаляется', killing_file.get_full_path(),
-              'index=', file_index, 'file_number =', file_index+1)
-
-        killing_file.delete_from_disk()
-
-        return ok, result
+        return self.__delete_file(index=index)
 
     def get_files(self) -> [object, ...]:
         """
-        Возвращает список объектов BackupFile
+        возвращает список файлов ring-папки (объектов
+        backupfile, точнее - их глубокую копию).
         """
-        return self.__files
+
+        return deepcopy(self.__files)
 
     def get_excluded_files(self) -> [object, ...]:
-        pass
+        """
+        возвращает список исключенных из ring-папки файлов (объектов
+        backupfile, точнее - их глубокую копию).
+        """
+
+        return deepcopy(self.__excluded_files)
+
+    def update(self) -> None:
+        """
+        заново читает ring-папку и заполняет __files, __excluded_files.
+        """
+        self.__files = []
+        self.__excluded_files = []
+        self.__load()
+
+    def test_file(self, index: int) -> None | str:
+        """
+        Тестирует файл с указанным индексом на предмет ошибок zip-формата.
+
+        Возвращает None или текст ошибки.
+        """
+        try:
+            backup_file = self.__files[index]
+        except IndexError:
+            return messages.FILE_NUMBER_NOT_EXIST.format(index + 1)
+
+        self._out(messages.TESTING_FILE)
+        self._out(backup_file.basename, self.InfoKeys.FILENAME)
+        self._out('', self.InfoKeys.WORKING)
+
+        error_message = backup_file.test()
+
+        if error_message:
+            self._out('', self.InfoKeys.ERROR)
+            return error_message
+
+        self._out('', self.InfoKeys.OK)
+
+
+
+
+
+
+    def get_file_content(self, index: int=-1) -> (bool, str):
+        """
+        Возвращает содержимое архива (ring-файла в папке ring)
+        """
+        ok = True
+
+        try:
+            file = self.__files[file_index]
+        except IndexError:
+            ok = False
+            result = 'Нет файла с номером {}!'.format(file_index + 1)
+            return ok, result
+
+        full_path = file.get_full_path()
+
+        print('Читаю файл {} ...'.format(full_path))
+        result = file.get_content()[1]
+        return ok, result
 
     def new_archive(
             self,
@@ -621,46 +638,6 @@ class Ring:
             result = ''
         return ok, result
 
-    def get_content(self, file_index: int=-1) -> (bool, str):
-        """
-        Возвращает содержимое архива (ring-файла в папке ring)
-        """
-        ok = True
-
-        try:
-            file = self.__files[file_index]
-        except IndexError:
-            ok = False
-            result = 'Нет файла с номером {}!'.format(file_index + 1)
-            return ok, result
-
-        full_path = file.get_full_path()
-
-        print('Читаю файл {} ...'.format(full_path))
-        result = file.get_content()[1]
-        return ok, result
-
-    def test_archive(self, file_index: int=-1) -> (bool, str):
-        """
-        Тестирует архив в ring-папке (с конкретным индексом)
-        на предмет ошибок zip-формата
-        """
-        ok = True
-
-        try:
-            file = self.__files[file_index]
-        except IndexError:
-            ok = False
-            result = 'Нет файла с номером {}!'.format(file_index + 1)
-            return ok, result
-
-        full_path = file.get_full_path()
-
-        print('Тестирую файл {} ...'.format(full_path))
-        ok, result = file.zip_test()
-
-        return ok, result
-
     def extract_archive(self, dir_name, file_index: int=-1) -> (bool, str):
         """
         Извлекает содержимое архивного файлав в указанную директорию
@@ -705,3 +682,71 @@ class Ring:
 
                 self.__out(msg='ok', color='green')
         return ok, result
+
+
+
+
+
+
+
+
+
+
+
+
+
+    # decorator
+#    def __log(func)# :
+        # """ декоратор логирования для отладки (debug) """
+        # @functools.wraps(func)
+        # def wrapper(self, *args, **kwargs):
+            # if not self.__logger:
+                # return func(self, *args, **kwargs)
+            # # logging
+            # self.__logger.debug(
+                    # f'TRACE called instance Ring.{func.__name__}() width {args}, {kwargs}')
+
+            # # original result
+            # func_result = func(self, *args, **kwargs)
+
+            # # logging
+            # self.__logger.debug(
+                    # f'TRACE called instance Ring.{func.__name__}() returned {func_result}')
+
+            # # returns original result
+            # return func_result
+
+        # return wrapper
+
+
+# class logger_wrapper:
+    # """
+    # Wrapper for logger.
+    # """
+    # def __init__(self, logger: object = None) -> None:
+        # # defaults
+        # self.__enable_logging = False   # enabled logging (default disabled)
+        # self.__logger = None            # logger object (logging.Logger)
+                                        # # or None (default None)
+        # # check and set logger
+        # if isinstance(logger, logging.Logger):
+            # self.__logger = logger
+            # self.__enable_logging = True
+        # else:
+            # raise TypeError('logging.logger only.')
+
+    # def debug(self, *args, **kwargs):
+        # if self.__enable_logging:
+            # self.__logger.debug(*args, **kwargs)
+
+    # def info(self, *args, **kwargs):
+        # if self.__enable_logging:
+            # self.__logger.info(*args, **kwargs)
+
+    # def error(self, *args, **kwargs):
+        # if self.__enable_logging:
+            # self.__logger.error(*args, **kwargs)
+
+    # def log(self, *args, **kwargs):
+        # if self.__enable_logging:
+            # self.__logger.log(*args, **kwargs)
