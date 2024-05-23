@@ -10,7 +10,7 @@ ERROR_DELETING_FILE = 'Ошибка при удалении файла {} ({})!'
 ERROR_ZIP_CRC = 'zip-файл поврежден ({})!'
 ERROR_ZIP_FORMAT = 'Ошибка формата zip-файла!'
 ERROR_ZIP_TESTING = 'Ошибка тестирования zip-архива!'
-FILE_NUMBER_NOT_EXIST = 'Нет файла с номером {}!'
+FILE_NOT_EXIST = 'Файл не найден (index = {})!'
 ZIP_TEST_COMPLETED = 'Тест архива успешно пройден.'
 
 DELETING_FILE = 'Удаляется файл '

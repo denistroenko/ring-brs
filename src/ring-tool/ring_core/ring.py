@@ -38,10 +38,10 @@ class BackupFile(DiskFile):
         Если нет - загружает, и только затем вызывает сл. функцию.
         """
         @functools.wraps(func)
-        def wrapper(self):
+        def wrapper(self, *args, **kwargs):
             if not self.__calculated:
                 self.__load_properties()
-            return func(self)
+            return func(self, *args, **kwargs)
         return wrapper
 
     def __load_properties(self) -> None:
@@ -51,15 +51,14 @@ class BackupFile(DiskFile):
         if not zipfile.is_zipfile(self.path):
             return
 
-        with zipfile.ZipFile(self.path, 'r') as zip_file:
+        with zipfile.ZipFile(self.abspath, 'r') as zip_file:
             # Name List of files inside archive
             name_list = zip_file.namelist()
 
-        # список фйлов в архиве
-        self.__namelist = list(
-            # исключить строки, оканчивающиеся на символ /
-            filter(lambda e: len(e) > 0 and e[-1] != '/', name_list)
-        )
+            # список фйлов в архиве
+            self.__namelist = list(
+                # исключить строки, оканчивающиеся на символ /
+                filter(lambda e: len(e) > 0 and e[-1] != '/', name_list))
 
         # init
         files_size = 0
@@ -85,8 +84,8 @@ class BackupFile(DiskFile):
     @property
     @__calculate
     def namelist(self) -> list[str]:
-        """ Return a list of file names in the archive """
-        return self.__namelist
+        """ Return deepcopy a list of file names in the archive """
+        return deepcopy(self.__namelist)
 
     @property
     @__calculate
@@ -117,9 +116,9 @@ class BackupFile(DiskFile):
         return zipfile.is_zipfile(self.path)
 
     @property
-    def age(self, date_now: datetime.datetime = datetime.datetime.now()) -> int:
+    def age(self) -> int:
         """Возвращает "возраст" файла в ПОЛНЫХ в днях."""
-        age = (date_now - self.modification_date).days
+        age = (datetime.datetime.now() - self.modification_date).days
 
         return age
 
@@ -178,8 +177,8 @@ class Ring:
         """ отправляет колбэку, указанному при создании экземпляра Ring
         информацию о статусе длительных заданий """
         # если был указан коллбэк при создании экземпляра Ring, он будет
-        # вызван, и ему будет передан аргумент типа словарь. В словаре
-        # 1 элемент: key - тип сообщения, значение - сообщение
+        # вызван, и ему будет передан аргумент типа кортеж. В кортеже
+        # 1-й элемент - тип сообщения, второй - сообщение
         if not key:
             key = self.InfoKeys.MESSAGE
         info = key, msg
@@ -207,32 +206,45 @@ class Ring:
             return file_name[:len(self.__prefix)] == self.__prefix
 
         # Общий список файлов в директории (попадут и папки и ссылки)
-        dir_list: [str, ...] = os.listdir(self.__abspath)
+        dir_list: list[str] = os.listdir(self.__abspath)
 
         # Оставить только файлы
-        file_list: [str, ...] = list([element for element in dir_list
-                if os.path.isfile(os.path.join(self.__abspath, element))])
+        file_list: list[str] = [element for element in dir_list
+                if os.path.isfile(os.path.join(self.__abspath, element))]
 
         # в списке __files сохранить объекты файлов, соответствующие префиксу
-        self.__files = [BackupFile(os.path.join(self.__abspath, f))
+        self.__files: list[object] = [BackupFile(os.path.join(self.__abspath, f))
                 for f in file_list if prefix_match(f, self.__prefix)]
 
         # в списке __excluded_files сохранить объекты файлов, не
         # соответствующие префиксу
-        self.__excluded_files = [BackupFile(os.path.join(self.__abspath, f))
+        self.__excluded_files: list[object] = [BackupFile(os.path.join(self.__abspath, f))
                 for f in file_list if not prefix_match(f, self.__prefix)]
 
         self.__sort()
+
+    def __get_file(self, index: int) -> object | str:
+        """
+        Получить файл из __files с заданным индексом.
+
+        Возвращает объект файла или str в случае ошибки
+        """
+        try:
+            backup_file = self.__files[index]
+        except IndexError:
+            return messages.FILE_NOT_EXIST.format(index)
+
+        return backup_file
+
 
     def __delete_file(self, index: int) -> None | str:
         """
             Удаляет файл средствами ОС физически. Исключает из списка __files
             Возвращает None если нет ошибок, или текст ошибки
         """
-        try:
-            backup_file = self.__files[index]
-        except IndexError:
-            return messages.FILE_NUMBER_NOT_EXIST.format(index + 1)
+        backup_file = self.__get_file(index)
+        if type(backup_file) is str:
+            return backup_file  # вернет текст ошибки
 
         # отправить сообщения о статусе в коллбэк
         self._out(messages.DELETING_FILE)
@@ -374,10 +386,9 @@ class Ring:
 
         Возвращает None или текст ошибки.
         """
-        try:
-            backup_file = self.__files[index]
-        except IndexError:
-            return messages.FILE_NUMBER_NOT_EXIST.format(index + 1)
+        backup_file = self.__get_file(index)
+        if type(backup_file) is str:
+            return backup_file  # вернет текст ошибки
 
         self._out(messages.TESTING_FILE)
         self._out(backup_file.basename, self.InfoKeys.FILENAME)
@@ -391,29 +402,61 @@ class Ring:
 
         self._out('', self.InfoKeys.OK)
 
-
-
-
-
-
-    def get_file_content(self, index: int=-1) -> (bool, str):
+    def get_file_content(self, index: int) -> list | str:
         """
-        Возвращает содержимое архива (ring-файла в папке ring)
+        Возвращает namelist (список имен содержащихся файлов) backup-файла.
+
+        В случае ошибки вернет строку.
         """
-        ok = True
+        backup_file = self.__get_file(index)
+        if type(backup_file) is str:
+            return backup_file  # вернет текст ошибки
 
-        try:
-            file = self.__files[file_index]
-        except IndexError:
-            ok = False
-            result = 'Нет файла с номером {}!'.format(file_index + 1)
-            return ok, result
+        return backup_file.namelist
 
-        full_path = file.get_full_path()
+    def get_file_growth(self, index: int) -> tuple | None | str:
+        """
+        возвращает кортеж с информацией о приросте объема указанного
+        backup-файла по сравнению с предыдущим.
 
-        print('Читаю файл {} ...'.format(full_path))
-        result = file.get_content()[1]
-        return ok, result
+        Элементы: прирост в байтах (int), прирост в процентах (float),
+        мультипликатор (float).
+
+        В случае ошибки возвращает строку с текстом ошибки.
+        В случае index=0 возвращает None.
+        """
+        backup_file = self.__get_file(index)
+        if type(backup_file) is str:
+            return backup_file  # вернет текст ошибки
+
+        previous_backup_file = self.__get_file(index - 1)
+        if type(backup_file) is str:
+            return backup_file  # вернет текст ошибки
+
+        # если это файл с индексом 0, вернуть None, поскольку у него нет
+        # прироста
+        if index == 0:
+            return None
+
+        size = backup_file.size             # размер в байтах текущего архива
+        p_size = previous_backup_file.size  # размер в байтах предыдущего архива
+
+        # если пред. размер = 0, то вернуть умолчание
+        # (размер указанного файла, бесконечность, бесконечность)
+        if p_size == 0:
+            return (size, float('inf'), float('inf'))
+
+        growth_bytes: int = size - p_size
+        growth_procent: float = growth_bytes / p_size * 100
+        growth_multiplier: float = size / p_size
+
+        return (growth_bytes, growth_procent, growth_multiplier)
+
+
+
+
+
+
 
     def new_archive(
             self,
