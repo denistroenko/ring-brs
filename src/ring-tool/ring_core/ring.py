@@ -11,6 +11,7 @@ import zipfile
 import logging
 import functools
 from copy import deepcopy
+from dataclasses import dataclass
 
 from .human_format import format_bytes
 from . import messages
@@ -172,6 +173,15 @@ class Ring:
 
         self.__load()
 
+    @property
+    def _Growth(self, *args, **kwargs):
+        @dataclass
+        class Growth:
+            bytes: int
+            percent: float
+            multiplier: float
+
+        return Growth
 
     def _out(self, msg: str, key: str = None) -> None:
         """ отправляет колбэку, указанному при создании экземпляра Ring
@@ -414,13 +424,13 @@ class Ring:
 
         return backup_file.namelist
 
-    def get_file_growth(self, index: int) -> tuple | None | str:
+    def get_file_growth(self, index: int) -> object | None | str:
         """
-        возвращает кортеж с информацией о приросте объема указанного
+        возвращает объект с информацией о приросте объема указанного
         backup-файла по сравнению с предыдущим.
 
-        Элементы: прирост в байтах (int), прирост в процентах (float),
-        мультипликатор (float).
+        Свойства: bytes - прирост в байтах (int), percent - прирост в процентах
+        (float), multiplier мультипликатор (float).
 
         В случае ошибки возвращает строку с текстом ошибки.
         В случае index=0 возвращает None.
@@ -444,13 +454,15 @@ class Ring:
         # если пред. размер = 0, то вернуть умолчание
         # (размер указанного файла, бесконечность, бесконечность)
         if p_size == 0:
-            return (size, float('inf'), float('inf'))
+            return self._Growth(bytes=size, percent=float('inf'),
+                    multiplier=float('inf'))
 
         growth_bytes: int = size - p_size
-        growth_procent: float = growth_bytes / p_size * 100
+        growth_percent: float = growth_bytes / p_size * 100
         growth_multiplier: float = size / p_size
 
-        return (growth_bytes, growth_procent, growth_multiplier)
+        return self._Growth(bytes=growth_bytes, percent=growth_percent,
+                multiplier=growth_multiplier)
 
 
 
