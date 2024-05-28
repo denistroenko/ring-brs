@@ -145,6 +145,37 @@ class BackupFile(DiskFile):
         self.__load_properties()
 
 
+class FilesFilter:
+    def  __init__(self):
+        self.__rules = None
+        # max_age, max_time_delta, basenames, dirs, filename_extensions
+        # mode, owner, max_size, max_modification_date
+        #
+        # min_age, min_timedelta, exclude_basenames, exclude_dirs,
+        # exclude_filename_extensions, exclude_mode, exclude_owner,
+        # min_size, min_modification_date
+
+    def __get_files(self, filenames: list[str]) -> list[object]:
+        files = [
+                DiskFile(self, filename, path_to_abspath=True)
+                for filename in filenames
+        ]
+
+        return files
+
+    def __filter_files(self, files: list[object]) -> list[object]:
+        pass
+
+    def get_filtered_files(self, filenames: list[str]) -> list[object]:
+        pass
+
+    def get_filtered_filenames(self, filenames: list[str]) -> list[str]:
+        pass
+
+    def set_filter_rules(self):
+        pass
+
+
 class Ring:
     """
     Abstract archive folder 'ring'. Analyze and manage of backup files.
@@ -156,10 +187,10 @@ class Ring:
                  logger: logging.Logger | None = None,  # logger
                  ) -> None:
 
-        self.__abspath = os.path.abspath(path)  # apspath to ring dir
-        self.__prefix = prefix  # Name file prefix for include. '' - all
-        self.__files = []                       # Ring files list
-        self.__excluded_files = []              # Excluded files by prefix
+        self.__abspath: str = os.path.abspath(path)  # apspath to ring dir
+        self.__prefix: str = prefix  # Name file prefix for include. '' - all
+        self.__files :list[object] = []           # Ring files list
+        self.__excluded_files: list[object] = []  # Excluded files by prefix
 
         self.__out_func = out_func  # out function for info return
 
@@ -174,11 +205,16 @@ class Ring:
         self.__load()
 
     @property
-    def _Growth(self, *args, **kwargs):
+    def _Growth(self):
+        """
+        Возвращает датакласс Growth.
+
+        Свойства класса: bytes: int, percentages: float, multiplier: float.
+        """
         @dataclass
         class Growth:
             bytes: int
-            percent: float
+            percentages: float
             multiplier: float
 
         return Growth
@@ -207,7 +243,8 @@ class Ring:
     def __load(self) -> None:
         """
         Загружает список файлов в __files и исключенных файлов в
-        __excluded_files. Сортирует от старого к новому backup-файлу
+        __excluded_files.
+        Сортирует от старого к новому backup-файлу
         эти списки.
         """
 
@@ -219,17 +256,23 @@ class Ring:
         dir_list: list[str] = os.listdir(self.__abspath)
 
         # Оставить только файлы
-        file_list: list[str] = [element for element in dir_list
-                if os.path.isfile(os.path.join(self.__abspath, element))]
+        file_list: list[str] = [
+                element for element in dir_list
+                if os.path.isfile(os.path.join(self.__abspath, element))
+        ]
 
         # в списке __files сохранить объекты файлов, соответствующие префиксу
-        self.__files: list[object] = [BackupFile(os.path.join(self.__abspath, f))
-                for f in file_list if prefix_match(f, self.__prefix)]
+        self.__files: list[object] = [
+                BackupFile(os.path.join(self.__abspath, f))  # abspath
+                for f in file_list if prefix_match(f, self.__prefix)
+        ]
 
         # в списке __excluded_files сохранить объекты файлов, не
         # соответствующие префиксу
-        self.__excluded_files: list[object] = [BackupFile(os.path.join(self.__abspath, f))
-                for f in file_list if not prefix_match(f, self.__prefix)]
+        self.__excluded_files: list[object] = [
+                BackupFile(os.path.join(self.__abspath, f))  # abspath
+                for f in file_list if not prefix_match(f, self.__prefix)
+        ]
 
         self.__sort()
 
@@ -275,17 +318,22 @@ class Ring:
 
     @property
     def InfoKeys(self):
-        class InfoKeysDefaults:
+        """
+        Возвращает класс InfoKeysDefaults со свойствами класса (все
+        свойства - константы :str).
+        """
+        class InfoKeys:
             MESSAGE = 'message'
             FILENAME = 'filename'
             WORKING = 'working'
             OK = 'ok'
             ERROR = 'error'
 
-        return InfoKeysDefaults
+        return InfoKeys
 
     @property
-    def abspath(self):
+    def abspath(self) -> str:
+        """ Возвращает абсолютный путь к папке ring :str """
         return self.__abspath
 
     @property
@@ -366,7 +414,7 @@ class Ring:
         """
         return self.__delete_file(index=index)
 
-    def get_files(self) -> [object, ...]:
+    def get_files(self) -> list[object]:
         """
         возвращает список файлов ring-папки (объектов
         backupfile, точнее - их глубокую копию).
@@ -374,7 +422,7 @@ class Ring:
 
         return deepcopy(self.__files)
 
-    def get_excluded_files(self) -> [object, ...]:
+    def get_excluded_files(self) -> list[object]:
         """
         возвращает список исключенных из ring-папки файлов (объектов
         backupfile, точнее - их глубокую копию).
@@ -429,8 +477,8 @@ class Ring:
         возвращает объект с информацией о приросте объема указанного
         backup-файла по сравнению с предыдущим.
 
-        Свойства: bytes - прирост в байтах (int), percent - прирост в процентах
-        (float), multiplier мультипликатор (float).
+        Свойства: bytes - прирост в байтах (int), percentages - прирост в
+        процентах (float), multiplier мультипликатор (float).
 
         В случае ошибки возвращает строку с текстом ошибки.
         В случае index=0 возвращает None.
@@ -449,19 +497,19 @@ class Ring:
             return None
 
         size = backup_file.size             # размер в байтах текущего архива
-        p_size = previous_backup_file.size  # размер в байтах предыдущего архива
+        p_size = previous_backup_file.size  # размер в байтах предыдущ. архива
 
-        # если пред. размер = 0, то вернуть умолчание
-        # (размер указанного файла, бесконечность, бесконечность)
+        # если пред. размер = 0, то, чтобы избежать деления на 0,
+        # вернуть умолчание (размер файла, бесконечность, бесконечность)
         if p_size == 0:
-            return self._Growth(bytes=size, percent=float('inf'),
+            return self._Growth(bytes=size, percentages=float('inf'),
                     multiplier=float('inf'))
 
         growth_bytes: int = size - p_size
-        growth_percent: float = growth_bytes / p_size * 100
+        growth_percentages: float = growth_bytes / p_size * 100
         growth_multiplier: float = size / p_size
 
-        return self._Growth(bytes=growth_bytes, percent=growth_percent,
+        return self._Growth(bytes=growth_bytes, percentages=growth_percentages,
                 multiplier=growth_multiplier)
 
 
@@ -469,17 +517,17 @@ class Ring:
 
 
 
-
-    def new_archive(
+    def create_backup(
             self,
-            zip_file_name: str,        # Имя создаваемого архива
-            source_dir_name: str,      # Имя папки-источника
-            deflated: bool,            # флаг deflated - "сжатый"
+            basename: str,        # Имя создаваемого архива
+            source_dir: str,      # Имя папки-источника
+
             compression_level: int,    # степень сжатия
-            only_today_files: bool,    # только сегодняшние файлы
-            exclude_file_names: list,  # имена файлов-исключений
-                                       # (не включаются в архив)
-            objects: dict,  # словарь, заполненный сл. обр.:
+
+            files_filter: object = None,
+
+
+            #objects: dict,  # словарь, заполненный сл. обр.:
                             # {'имя папки в архиве':
                             #  ['полный путь к файлу1',
                             #   'полный путь к файлу2',
@@ -490,7 +538,6 @@ class Ring:
                             # }
             ):
         """
-        СОЗДАЕТ АРХИВ И СКЛАДЫВАЕТ ЕГО В ring-ПАПКУ
         """
         ok = True
 
