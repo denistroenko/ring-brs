@@ -146,34 +146,106 @@ class BackupFile(DiskFile):
 
 
 class FilesFilter:
-    def  __init__(self):
-        self.__rules = None
-        # max_age, max_time_delta, basenames, dirs, filename_extensions
+    def  __init__(self, filenames: list[str]) -> None:
+        self.__files: list[object] = [
+            DiskFile(filename)
+            for filename in filenames
+        ]
+
+    def __get_filenames(self, files: list[object]) -> list[str]:
+        """ Возвращает список путей файлов (path) из __files """
+        return [f.path for f in files]
+
+    @property
+    def rules(self) -> object:
+        """
+        Возвращает экземпляр Rules.
+
+        Каждый метод экземпляра принимает:
+        f - объект файла (экземпляр DiskFile),
+        v - значение для определения, удовлетворяет ли ему некоторое свойство
+        экземплара DiskFile.
+        """
+        class Rules:
+            def __check_type(func):
+                """ Декоратор для проверки типа первого передаваемого
+                аргумента. Он должен быть DiskFile. """
+                def wrapper(*args, **kwargs):
+                    if not isinstance(args[1], DiskFile):
+                        raise TypeError('ожидался DiskFile')
+                    return func(*args, **kwargs)
+                return wrapper
+
+            @__check_type
+            def max_timedelta (self, f, v) -> bool:
+                """ Вернет булево условия:
+                    timedelta, возвращаемаяш f.get_timedelta(), не более,
+                    чем timedelta в v. """
+                return f.get_timedelta() <= v
+
+            @__check_type
+            def min_timedelta (self, f, v) -> bool:
+
+                """ Вернет булево условия:
+                    timedelta, возвращаемаяш f.get_timedelta(), не менее,
+                    чем timedelta в v. """
+                return f.get_timedelta() >= v
+
+            @__check_type
+            def max_size(self, f, v) -> bool:
+                """ Вернет булево условия:
+                    размер файла в байтах, в свойстве f.size не более,
+                    чем значение v. """
+                return f.size <= v
+
+            @__check_type
+            def min_size(self, f, v) -> bool:
+                """ Вернет булево условия:
+                    размер файла в байтах, в свойстве f.size не менее,
+                    чем значение v. """
+                return f.size >= v
+
+            @__check_type
+            def include_path(self, f, v) -> bool:
+                """ Вернет булево условия:
+                    строка в свойстве f.path содержит подстроку v. """
+                return v in f.path
+
+            @__check_type
+            def exclude_path(self, f, v) -> bool:
+                """ Вернет булево условия:
+                    строка в свойстве f.path не содержит подстроку v. """
+                return v not in f.path
+
+        # basenames, dirs, filename_extensions
         # mode, owner, max_size, max_modification_date
         #
-        # min_age, min_timedelta, exclude_basenames, exclude_dirs,
+        # exclude_basenames, exclude_dirs,
         # exclude_filename_extensions, exclude_mode, exclude_owner,
         # min_size, min_modification_date
 
-    def __get_files(self, filenames: list[str]) -> list[object]:
-        files = [
-                DiskFile(self, filename, path_to_abspath=True)
-                for filename in filenames
-        ]
+        return Rules()
 
-        return files
+    def add_rule(self, rules_method, value):
+        """
+        Фильтрует список __files с помощью переданных
+        метода экземпляра класса self.rules.<locals>.Rules (rules_method)
+        и значению (value).
 
-    def __filter_files(self, files: list[object]) -> list[object]:
-        pass
+        Пример вызова метода:
+        files_filter = FilesFilter(list_files)
+        files_filter.add_rule(files_filter.rules.max_size, 1024)
+        """
+        self.__files = list(
+            filter(
+                lambda file_object: rules_method(file_object, value),
+                self.__files
+            )
+        )
 
-    def get_filtered_files(self, filenames: list[str]) -> list[object]:
-        pass
-
-    def get_filtered_filenames(self, filenames: list[str]) -> list[str]:
-        pass
-
-    def set_filter_rules(self):
-        pass
+    def get_filenames(self) -> list[str]:
+        """ Возвращает список путей файлов (path) из __files """
+        return self.__get_filenames(self.__files)
 
 
 class Ring:
