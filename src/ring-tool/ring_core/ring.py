@@ -146,6 +146,18 @@ class BackupFile(DiskFile):
 
 
 class FilesFilter:
+    """
+    Фильтр файлов фаловой системы.
+
+    При создании экземпляра нужно передать список файлов (list), например:
+    files_filter = FilesFilter(files_list)
+
+    Далее добавить правило и значение (для правила) фильтрации, например:
+    files_filter.add_rule(files_filter.rules.max_size, 4096)
+
+    И получить отфильтрованный список имен файлов, например:
+    files_list = files_filter.get_filenames()
+    """
     def  __init__(self, filenames: list[str]) -> None:
         self.__files: list[object] = [
             DiskFile(filename)
@@ -170,6 +182,7 @@ class FilesFilter:
             def __check_type(func):
                 """ Декоратор для проверки типа первого передаваемого
                 аргумента. Он должен быть DiskFile. """
+                @functools.wraps(func)
                 def wrapper(*args, **kwargs):
                     if not isinstance(args[1], DiskFile):
                         raise TypeError('ожидался DiskFile')
@@ -177,52 +190,88 @@ class FilesFilter:
                 return wrapper
 
             @__check_type
-            def max_timedelta (self, f, v) -> bool:
+            def max_timedelta (self, file_object, value: datetime.timedelta
+                    ) -> bool:
                 """ Вернет булево условия:
-                    timedelta, возвращаемаяш f.get_timedelta(), не более,
+                    timedelta, возвращаемая f.get_timedelta(), не более,
                     чем timedelta в v. """
-                return f.get_timedelta() <= v
+                return file_object.get_timedelta() <= value
 
             @__check_type
-            def min_timedelta (self, f, v) -> bool:
+            def min_timedelta (self, file_object, value: datetime.timedelta
+                    ) -> bool:
 
                 """ Вернет булево условия:
-                    timedelta, возвращаемаяш f.get_timedelta(), не менее,
+                    timedelta, возвращаемая f.get_timedelta(), не менее,
                     чем timedelta в v. """
-                return f.get_timedelta() >= v
+                return file_object.get_timedelta() >= value
 
             @__check_type
-            def max_size(self, f, v) -> bool:
+            def max_size(self, file_object, value: int) -> bool:
                 """ Вернет булево условия:
                     размер файла в байтах, в свойстве f.size не более,
                     чем значение v. """
-                return f.size <= v
+                return file_object.size <= value
 
             @__check_type
-            def min_size(self, f, v) -> bool:
+            def min_size(self, file_object, value: int) -> bool:
                 """ Вернет булево условия:
                     размер файла в байтах, в свойстве f.size не менее,
                     чем значение v. """
-                return f.size >= v
+                return file_object.size >= value
 
             @__check_type
-            def include_path(self, f, v) -> bool:
-                """ Вернет булево условия:
-                    строка в свойстве f.path содержит подстроку v. """
-                return v in f.path
+            def contains_any_commonpath(self, file_object,
+                    value: list[str]) -> bool:
+                """
+                Вернет булево условия: путь файла (свойство .path объекта
+                файла) начинается хотя бы с одного из путей в списке value.
+                """
+                dirs: list[str] = value
+                path: str = file_object.path
+
+                def is_path_prefix(path: str, prefix: str) -> bool:
+                    commonpath = os.path.commonpath((path, prefix))
+                    return commonpath and commonpath == prefix
+
+                prefixs = [dir_name for dir_name in dirs
+                           if is_path_prefix(path, dir_name)]
+
+                return bool(prefixs)
 
             @__check_type
-            def exclude_path(self, f, v) -> bool:
-                """ Вернет булево условия:
-                    строка в свойстве f.path не содержит подстроку v. """
-                return v not in f.path
+            def excluded_any_commonpath(self, file_object,
+                    value: list[str]) -> bool:
+                """
+                Вернет булево условия: путь файла (свойство .path объекта
+                файла) начинается хотя бы с одного из путей в списке value.
+                """
+                dirs: list[str] = value
+                path: str = file_object.path
 
-        # basenames, dirs, filename_extensions
-        # mode, owner, max_size, max_modification_date
-        #
-        # exclude_basenames, exclude_dirs,
-        # exclude_filename_extensions, exclude_mode, exclude_owner,
-        # min_size, min_modification_date
+                def is_path_prefix(path: str, prefix: str) -> bool:
+                    commonpath = os.path.commonpath((path, prefix))
+                    return commonpath and commonpath == prefix
+
+                prefixs = [dir_name for dir_name in dirs
+                           if is_path_prefix(path, dir_name)]
+
+                return not bool(prefixs)
+
+            def contains_basenames(self, file_object,
+                    value: list[str]) -> bool:
+                pass
+
+            def contains_filename_extensions(self, file_object,
+                    value: list[str]) -> bool:
+                pass
+
+            def max_modification_date(self, file_object,
+                    value: datetime:tatetime) -> bool:
+                pass
+
+
+
 
         return Rules()
 
@@ -233,7 +282,7 @@ class FilesFilter:
         и значению (value).
 
         Пример вызова метода:
-        files_filter = FilesFilter(list_files)
+        files_filter = FilesFilter(files_list)
         files_filter.add_rule(files_filter.rules.max_size, 1024)
         """
         self.__files = list(
@@ -247,6 +296,10 @@ class FilesFilter:
         """ Возвращает список путей файлов (path) из __files """
         return self.__get_filenames(self.__files)
 
+    def get_files(self) -> list[object]:
+        """ Возвращает список файлов (экземпляров DiskFile) из __files """
+        return self.__files
+
 
 class Ring:
     """
@@ -259,12 +312,26 @@ class Ring:
                  logger: logging.Logger | None = None,  # logger
                  ) -> None:
 
-        self.__abspath: str = os.path.abspath(path)  # apspath to ring dir
-        self.__prefix: str = prefix  # Name file prefix for include. '' - all
-        self.__files :list[object] = []           # Ring files list
+        # Свойство хранит абсолютный путь к ring-директории
+        self.__abspath: str = os.path.abspath(path)
+
+        # Backup-файлы, не соответствующие префиксу, будут помещены в свойство
+        # __excluded_files, и при всех операциях будут проигнорированы.
+        # При префиксе '' (пустая строка) никакие файлы не исключаются.
+        self.__prefix: str = prefix
+
+        # Хранит экземпляры BackupFile. Свойство .path у экземпляров содержит
+        # абсолютный путь. Файлы, подходящие для управления ring-папкой.
+        self.__files :list[object] = []
+
+        # Хранит экземпляры BackupFile. Свойство .path у экземпляров содержит
+        # абсолютный путь. Исключенный файлы, ими ring-папка не управляет.
         self.__excluded_files: list[object] = []  # Excluded files by prefix
 
-        self.__out_func = out_func  # out function for info return
+        # Колл-бэк, который вызывается для информирования о статусе текущих
+        # длительных операций. В колл-бэк передается аргумент. Его описание
+        # см. в методе _out.
+        self.__out_func = out_func
 
         # check and set logger
         self.__logger = None
@@ -300,7 +367,6 @@ class Ring:
         if not key:
             key = self.InfoKeys.MESSAGE
         info = key, msg
-        print(info)
         if self.__out_func:
             self.__out_func(info)
 
@@ -592,22 +658,9 @@ class Ring:
     def create_backup(
             self,
             basename: str,        # Имя создаваемого архива
-            source_dir: str,      # Имя папки-источника
-
             compression_level: int,    # степень сжатия
+            filenames_list: list[str]
 
-            files_filter: object = None,
-
-
-            #objects: dict,  # словарь, заполненный сл. обр.:
-                            # {'имя папки в архиве':
-                            #  ['полный путь к файлу1',
-                            #   'полный путь к файлу2',
-                            #   ...
-                            #  ],
-                            #
-                            #  ...
-                            # }
             ):
         """
         """
