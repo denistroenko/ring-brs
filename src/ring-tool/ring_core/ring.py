@@ -189,86 +189,90 @@ class FilesFilter:
                     return func(*args, **kwargs)
                 return wrapper
 
+            def _is_path_prefix(self, path: str, prefix: str) -> bool:
+                commonpath = os.path.commonpath((path, prefix))
+                return commonpath and commonpath == prefix
+
             @__check_type
             def max_timedelta (self, file_object, value: datetime.timedelta
                     ) -> bool:
-                """ Вернет булево условия:
-                    timedelta, возвращаемая f.get_timedelta(), не более,
-                    чем timedelta в v. """
+                """ Вернет булево условия: timedelta объекта файла не более,
+                чем чем timedelta в value. """
                 return file_object.get_timedelta() <= value
 
             @__check_type
             def min_timedelta (self, file_object, value: datetime.timedelta
                     ) -> bool:
 
-                """ Вернет булево условия:
-                    timedelta, возвращаемая f.get_timedelta(), не менее,
-                    чем timedelta в v. """
+                """ Вернет булево условия: timedelta объекта файла не менее,
+                    чем timedelta в value. """
                 return file_object.get_timedelta() >= value
 
             @__check_type
             def max_size(self, file_object, value: int) -> bool:
-                """ Вернет булево условия:
-                    размер файла в байтах, в свойстве f.size не более,
-                    чем значение v. """
+                """ Вернет булево условия: размер файла в байтах
+                    не более, чем значение value. """
                 return file_object.size <= value
 
             @__check_type
             def min_size(self, file_object, value: int) -> bool:
-                """ Вернет булево условия:
-                    размер файла в байтах, в свойстве f.size не менее,
-                    чем значение v. """
+                """ Вернет булево условия: размер файла в байтах
+                    не менее, чем значение value """
                 return file_object.size >= value
 
             @__check_type
-            def contains_any_commonpath(self, file_object,
-                    value: list[str]) -> bool:
+            def contains_commonpaths(self, file_object,
+                    dirs: list[str]) -> bool:
                 """
                 Вернет булево условия: путь файла (свойство .path объекта
-                файла) начинается хотя бы с одного из путей в списке value.
+                файла) начинается хотя бы с одного из путей в списке dirs.
                 """
-                dirs: list[str] = value
-                path: str = file_object.path
-
-                def is_path_prefix(path: str, prefix: str) -> bool:
-                    commonpath = os.path.commonpath((path, prefix))
-                    return commonpath and commonpath == prefix
-
-                prefixs = [dir_name for dir_name in dirs
-                           if is_path_prefix(path, dir_name)]
-
-                return bool(prefixs)
+                return bool(
+                        [dir_name for dir_name in dirs
+                         if self._is_path_prefix(file_object.path, dir_name)]
+                )
 
             @__check_type
-            def excluded_any_commonpath(self, file_object,
-                    value: list[str]) -> bool:
+            def exclude_commonpaths(self, file_object,
+                    dirs: list[str]) -> bool:
                 """
                 Вернет булево условия: путь файла (свойство .path объекта
-                файла) начинается хотя бы с одного из путей в списке value.
+                файла) не начинается ни с одного из путей в списке dirs.
                 """
-                dirs: list[str] = value
-                path: str = file_object.path
-
-                def is_path_prefix(path: str, prefix: str) -> bool:
-                    commonpath = os.path.commonpath((path, prefix))
-                    return commonpath and commonpath == prefix
-
-                prefixs = [dir_name for dir_name in dirs
-                           if is_path_prefix(path, dir_name)]
-
-                return not bool(prefixs)
+                return not bool(
+                        [dir_name for dir_name in dirs
+                         if self._is_path_prefix(file_object.path, dir_name)]
+                )
 
             def contains_basenames(self, file_object,
-                    value: list[str]) -> bool:
-                pass
+                    basenames: list[str]) -> bool:
+                """
+                Вернет булево условия: имя и расширение файла (свойство
+                .basename объекта файла) совпадает хотя бы с одним из тех,
+                что указаны в списке basenames.
+                """
+                return bool([basename for basename in basenames
+                             if file_object.basename == basename]
+                )
 
-            def contains_filename_extensions(self, file_object,
-                    value: list[str]) -> bool:
-                pass
+            def exclude_basenames(self, file_object,
+                    basenames: list[str]) -> bool:
+                """
+                Вернет булево условия: имя и расширение файла (свойство
+                .basename объекта файла) не совпадает ни с одним из тех,
+                что указаны в списке basenames.
+                """
+                return not bool([basename for basename in basenames
+                                 if file_object.basename == basename]
+                )
 
-            def max_modification_date(self, file_object,
-                    value: datetime:tatetime) -> bool:
-                pass
+           #  def contains_filename_extensions(self, file_object,
+                    # value: list[str]) -> bool:
+                # pass
+
+            # def max_modification_date(self, file_object,
+                    # value: datetime.datetime) -> bool:
+                # pass
 
 
 
@@ -284,6 +288,16 @@ class FilesFilter:
         Пример вызова метода:
         files_filter = FilesFilter(files_list)
         files_filter.add_rule(files_filter.rules.max_size, 1024)
+
+        Ожидается тип value в соответствии с методами:
+            .max_size - int
+            .min_size - int
+            .max_tiledelta - datetime.datetime.timedelta
+            .min_timedelta - datetime.datetime.timedelta
+            .contains_commonpaths - list[str]
+            .exclude_commonpaths - list[str]
+            .contains_basenames - list[str]
+            .exclude_basenames - list[str]
         """
         self.__files = list(
             filter(
