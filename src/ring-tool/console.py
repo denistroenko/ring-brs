@@ -3,6 +3,18 @@ Module content classes for console.
 '''
 import sys
 
+# ОБРАБОТАТЬ ТАКОЕ ИСКЛЮЧЕНИЕ
+# try:
+    # print('+ {}'.format(file_print),
+            # end=' ',
+            # flush=True,
+            # )
+# except UnicodeEncodeError:
+    # print('ОШИБКА КОДИРОВКИ',
+            # end=' ',
+            # flush=True,
+            # )
+
 
 class Console:
     '''

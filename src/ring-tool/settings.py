@@ -3,12 +3,11 @@ Default settings module for ring tool
 """
 import parser as args_parser
 
-# !!! разделить на settings core|tool
 # Default config settings
 config_defaults = [
     # Ring (folder of buckup files)
     ('ring', 'name', 'Ring archive folder'),
-    ('ring', 'dir', '/mnt/ring/'),
+    # ('ring', 'dir', '/mnt/ring/'),
     ('ring', 'prefix', ''),
     ('ring', 'count', '30'),
     ('ring', 'age', '180'),
@@ -16,22 +15,22 @@ config_defaults = [
     ('ring', 'type', 'count'),
     ('ring', 'show_excluded', 'no'),
 
-    ('report', 'send_to_admin', 'no'),
-    ('report', 'create_bitrix24_task', 'no'),
-    ('report', 'admin_email', ''),
-    ('report', 'send_to_user', 'no'),
-    ('report', 'user_email', ''),
-    ('report', 'logging', 'no'),
-    ('report', 'log-file', 'ring.log'),
+    # ('report', 'send_to_admin', 'no'),
+    # ('report', 'create_bitrix24_task', 'no'),
+    # ('report', 'admin_email', ''),
+    # ('report', 'send_to_user', 'no'),
+    # ('report', 'user_email', ''),
+    # ('report', 'logging', 'no'),
+    # ('report', 'log-file', 'ring.log'),
 
     ('bitrix24', 'web_hook', ''),
 
-    ('smtp_server', 'hostname', ''),
-    ('smtp_server', 'port', '465'),
-    ('smtp_server', 'use_ssl', 'yes'),
-    ('smtp_server', 'login', ''),
-    ('smtp_server', 'password', ''),
-    ('smtp_server', 'from_address', ''),
+    # ('smtp_server', 'hostname', ''),
+    # ('smtp_server', 'port', '465'),
+    # ('smtp_server', 'use_ssl', 'yes'),
+    # ('smtp_server', 'login', ''),
+    # ('smtp_server', 'password', ''),
+    # ('smtp_server', 'from_address', ''),
 
     ('show', 'show_last', '15'),
     ('show', 'green_min', '-5'),
@@ -58,7 +57,6 @@ config_defaults = [
     ('archive', 'date_format', 'YYYY-MM-DD_WW_hh:mm:ss'),
 
     ('source', 'dir', ''),
-    #('source', 'mode', 'copy'),
     ('source', 'only_today_files', 'no'),
 ]
 
@@ -75,7 +73,6 @@ def set_config(config: object) -> None:
 
         additional_settings = [
             # [run] section
-            ('run', 'period', 'no'),              # OLD. Режим period: yes|no
             ('run', 'mode', 'none'),              # Run mode
             ('run', 'file_number', '0'),          # Номер файла (аргумент режимов)
             # !!! эти умолчания вынести в отдельный файл, а может и выже по

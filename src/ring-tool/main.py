@@ -23,20 +23,22 @@ import ring_core as ring
 # Global
 APP_DIR = dirname(__file__)  # path to app dir
 
-# !!! переместить папку с лог-файлами в /var/log/ring-brs/
 logger = get_logger('tool',
                     info_file = f'{APP_DIR}/log/info.log',
                     debug_file = f'{APP_DIR}/log/debug.log',
                     error_file = f'{APP_DIR}/log/error.log',
                     )
-logger.debug('hello!')
-# !!! нужен свой логгер для ядра?
-ring_logger = logger
 # Global objects
 console = Console()                                     # console object
 config = config.Config()                                # global config
-ring = ring.Ring(out=info_out, logger=ring_logger)      # ring object
 
+
+def get_ring(path, prefix, out, logger) -> object:
+    return ring.Ring(path=path,
+                     prefix=prefix,
+                     out=out,
+                     logger=logger
+                     )
 
 @dataclass
 class Colors:
@@ -740,14 +742,14 @@ def choice_mode():
 def main():
     settings.set_config(config=config)
 
-    ok = settings.fix_config(config, print_error)
-    if ok == False:
-        sys.exit()
+    # ok = settings.fix_config(config, print_error)
+    # if ok == False:
+        # sys.exit()
 
-    load_ring_files()
-    sort_ring_files()
+    # load_ring_files()
+    # sort_ring_files()
 
-    choice_mode()
+    # choice_mode()
 
 
 if __name__ == '__main__':
