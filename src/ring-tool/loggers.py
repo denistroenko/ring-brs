@@ -99,6 +99,9 @@ def get_logger(
 
 
 def make_logger_dirs(logger_files: tuple):
+    """
+    предварительно создает директории, используемые логгером, если их нет
+    """
     logger_files = tuple(filter(lambda f: f, logger_files))
 
     for logger_file in logger_files:

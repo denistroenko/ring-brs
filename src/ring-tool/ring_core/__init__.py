@@ -10,6 +10,4 @@ __version__ = '0.1.0'
 
 from .ring import Ring, BackupFile
 from .disk_file import DiskFile
-from .files_filter import FilesFilter
-
-
+from .file_filter import FileFilter

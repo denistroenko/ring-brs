@@ -22,5 +22,7 @@ NEW_BACKUP_TOTAL = 'ИТОГО: '
 NEW_BACKUP_TOTAL_FILES = '{} файлов | '
 NEW_BACKUP_TOTAL_RATIO = '{}%'
 NEW_BACKUP_ADDED = 'Добавлен: '
+
+BACKUP_EMPTY_AND_DELETING = 'Backup не содержит файлов и будет удален.'
 FILE_NOT_FOUND_ON_DISK = 'Файл не найден'
 CRITICAL_ERROR = 'Критическая ошибка'

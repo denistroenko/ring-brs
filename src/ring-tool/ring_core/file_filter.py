@@ -26,18 +26,18 @@ from .disk_file import DiskFile
 
 
 
-class FilesFilter:
+class FileFilter:
     """
     Фильтр файлов файловой системы.
 
-    При создании экземпляра нужно передать список файлов (list), например:
-    files_filter = FilesFilter(files_list)
+    При создании экземпляра нужно передать список файлов (list[str]), например:
+    file_filter = FileFilter(files_list)
 
     Далее добавить правило и значение (для правила) фильтрации, например:
-    files_filter.add_rule(files_filter.rules.max_size, 4096)
+    file_filter.add_rule(file_filter.rules.max_size, 4096)
 
     И получить отфильтрованный список имен файлов, например:
-    files_list = files_filter.get_filenames()
+    files_list = file_filter.get_filenames()
     """
     def  __init__(self, filenames: list[str]) -> None:
         self.__files: list[object] = [
@@ -78,7 +78,7 @@ class FilesFilter:
             def max_timedelta (self, file_object, value: datetime.timedelta
                     ) -> bool:
                 """ Вернет булево условия: timedelta объекта файла не более,
-                чем чем timedelta в value. """
+                чем timedelta в value. """
                 return file_object.get_timedelta() <= value
 
             @__check_type
@@ -147,11 +147,33 @@ class FilesFilter:
                                  if file_object.basename == basename]
                 )
 
-           #  def contains_filename_extensions(self, file_object,
-                    # value: list[str]) -> bool:
-                # pass
+            def contains_filename_extensions(self, file_object,
+                    filename_extensions: list[str]) -> bool:
+                """
+                Вернет булево условия: расширение файла совпадает хотя бы с
+                одним из тех, что указаны в списке filename_extensions.
+                """
+                return bool(
+                    [
+                        f_ext for f_ext in filename_extensions
+                        if os.path.splitext(file_object.basename)[1] == f_ext
+                    ]
+                )
 
-            # def max_modification_date(self, file_object,
+            def exclude_filename_extensions(self, file_object,
+                    filename_extensions: list[str]) -> bool:
+                """
+                Вернет булево условия: расширение файла не совпадает ни с
+                одним из тех, что указаны в списке filename_extensions.
+                """
+                return not bool(
+                    [
+                        f_ext for f_ext in filename_extensions
+                        if os.path.splitext(file_object.basename)[1] == f_ext
+                    ]
+                )
+
+                # def max_modification_date(self, file_object,
                     # value: datetime.datetime) -> bool:
                 # pass
 
@@ -167,8 +189,8 @@ class FilesFilter:
         и значению (value).
 
         Пример вызова метода:
-        files_filter = FilesFilter(files_list)
-        files_filter.add_rule(files_filter.rules.max_size, 1024)
+        file_filter = FileFilter(files_list)
+        file_filter.add_rule(file_filter.rules.max_size, 1024)
 
         Ожидаются сл типы value в соответствии с методами:
             .max_size - int

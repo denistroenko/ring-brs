@@ -148,9 +148,9 @@ class Ring:
     Abstract archive folder 'ring'. Analyze and manage of backup files.
     """
     def __init__(self,
-                 path: str,                       # path or abspath
-                 prefix: str = '',                # prefix for file names
-                 out: object | None = None,  # callback для вывода статуса
+                 path: str,                  # path or abspath
+                 prefix: str = '',           # prefix for backupfile names
+                 out: object | None = None,  # callback status output
                  logger: logging.Logger | None = None,  # logger
                  ) -> None:
 
@@ -205,9 +205,9 @@ class Ring:
         Отправляет колбэку, указанному при создании экземпляра Ring
         информацию о статусе длительных заданий.
 
-        Принимает кортежи (msg: str, type: str = None).
+        Принимает кортежи (msg: str, type: str).
         Итерирует принятые кортежи; первый элемент - текст сообщения,
-        второй - тип сообщения.
+        второй - тип сообщения. Второй элемент в кортеже может отсутствовать.
         """
         # если был указан коллбэк при создании экземпляра Ring, он будет
         # вызван, и ему будет передан аргумент типа кортеж. В кортеже
@@ -532,7 +532,7 @@ class Ring:
                            # (он будет добавлен автоматически)
             compression_level: int,         # степень сжатия 0-9
             filenames: list[str],           # имена архивируемых файлов
-            omit_filenames_path: str = '',  # опустить этот путь в arcname
+            filenames_omit_path: str = '',  # опустить этот путь в arcname
             ) -> None | str:
         """
         Создает новый backup-файл в ring-папке.
@@ -541,17 +541,17 @@ class Ring:
         """
         def zip_write(zip_file: object, number: int, filename: str) -> None:
             """ добавляет файл в архив """
-            # Задаем архивное имя файла (опускаем omit_filenames_path)
-            arcname = filename[len(omit_filenames_path):] \
-                    if omit_filenames_path and omit_filenames_path == \
-                    os.path.commonpath((omit_filenames_path, filename)) \
+            # Задаем архивное имя файла (опускаем filenames_omit_path)
+            arcname = filename[len(filenames_omit_path):] \
+                    if filenames_omit_path and filenames_omit_path == \
+                    os.path.commonpath((filenames_omit_path, filename)) \
                     else filename
 
             # Вывести номер файла, имя файла
             self._out(
-                    (number, self.InfoKeys.NUMBER),
-                    (filename, self.InfoKeys.FILENAME),
-                    ('', self.InfoKeys.WORKING),
+                (number, self.InfoKeys.NUMBER),
+                (filename, self.InfoKeys.FILENAME),
+                ('', self.InfoKeys.WORKING),
             )
 
             # Записываем файл в архив
@@ -563,17 +563,17 @@ class Ring:
                 )
             except Exception as exception:
                 self._out(
-                    (messages.FILE_NOT_FOUND_ON_DISK, self.InfoKeys.ERROR)
+                    (messages.CRITICAL_ERROR, self.InfoKeys.ERROR)
                 )
             else:
                 # Информация о последнем записанном файле в архив
                 file_info = zip_file.infolist()[-1]
 
                 self._out(
-                        (file_info.file_size, self.InfoKeys.BYTES),
-                        ('', self.InfoKeys.TO),
-                        (file_info.compression_size, self.InfoKeys.BYTES),
-                    )
+                    (file_info.file_size, self.InfoKeys.BYTES),
+                    ('', self.InfoKeys.TO),
+                    (file_info.compression_size, self.InfoKeys.BYTES),
+                )
 
         def out_total_info(new_backup_file: object) -> None:
             """ выводит в колбэк информацию об итогах создания backup """
@@ -598,7 +598,7 @@ class Ring:
             )
 
         # Поправляем опускаемый путь
-        omit_filenames_path = os.path.normpath(omit_filenames_path)
+        filenames_omit_path = os.path.normpath(filenames_omit_path)
 
         # Добавить префикс к имени backup-файла
         basename = f'{self.__prefix}{basename}'
@@ -611,23 +611,20 @@ class Ring:
                 if compression_level == 0 else zipfile.ZIP_DEFLATED
 
         self._out(
-                (messages.CREATING_BACKUP_FILE),
-                (abspath, self.InfoKeys.FILENAME),
-                ('', self.InfoKeys.WORKING),
+            (messages.CREATING_BACKUP_FILE),
+            (abspath, self.InfoKeys.FILENAME),
+            ('', self.InfoKeys.WORKING),
         )
 
         try:
             # Создание backup (zip)
-            with zipfile.ZipFile(abspath,
-                                 mode='w',
-                                 compression=zip_compression,
-                                 allowZip64=True,
-                                 compresslevel=compression_level,
-                                 ) as zip_file:
+            with zipfile.ZipFile(abspath, mode='w',
+                compression=zip_compression, allowZip64=True,
+                compresslevel=compression_level) as zip_file:
 
                 # Перечисляем переданные имена файлов
                 for number, filename in enumerate(filenames):
-                    zip_write(zip_file=zipfile, nubmer=number,
+                    zip_write(zip_file=zip_file, number=number,
                               filename=filename)
 
         except Exception as e:
@@ -643,8 +640,6 @@ class Ring:
 
         # запустить проверку на удаление нового backup
         return self.__auto_delete_file(-1)
-
-
 
 
 
