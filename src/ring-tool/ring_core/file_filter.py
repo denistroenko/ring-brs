@@ -40,9 +40,15 @@ class FileFilter:
     files_list = file_filter.get_filenames()
     """
     def  __init__(self, filenames: list[str]) -> None:
+        filtered_filenames = list(
+                filter(
+                        lambda filename: os.path.isfile(filename),
+                        filenames
+                )
+        )
+
         self.__files: list[object] = [
-            DiskFile(filename)
-            for filename in filenames
+                DiskFile(filename) for filename in filtered_filenames
         ]
 
     def __get_filenames(self, files: list[object]) -> list[str]:
@@ -75,31 +81,45 @@ class FileFilter:
                 return commonpath and commonpath == prefix
 
             @__check_type
-            def max_timedelta (self, file_object, value: datetime.timedelta
-                    ) -> bool:
-                """ Вернет булево условия: timedelta объекта файла не более,
-                чем timedelta в value. """
-                return file_object.get_timedelta() <= value
+            def max_modification_date(self, file_object,
+                    modification_date: datetime.datetime) -> bool:
+                """ Вернет булево условия: modification_date объекта
+                не более, чем modification_date. """
+                return file_object.modification_date <= modification_date
 
             @__check_type
-            def min_timedelta (self, file_object, value: datetime.timedelta
+            def min_modification_date(self, file_object,
+                    modification_date: datetime.datetime) -> bool:
+                """ Вернет булево условия: modification_date объекта
+                не менее, чем modification_date. """
+                return file_object.modification_date >= modification_date
+
+            @__check_type
+            def max_timedelta (self, file_object, timedelta: datetime.timedelta
+                    ) -> bool:
+                """ Вернет булево условия: timedelta объекта файла не более,
+                чем timedelta. """
+                return file_object.get_timedelta() <= timedelta
+
+            @__check_type
+            def min_timedelta (self, file_object, timedelta: datetime.timedelta
                     ) -> bool:
 
                 """ Вернет булево условия: timedelta объекта файла не менее,
-                    чем timedelta в value. """
-                return file_object.get_timedelta() >= value
+                    чем timedelta. """
+                return file_object.get_timedelta() >= timedelta
 
             @__check_type
-            def max_size(self, file_object, value: int) -> bool:
+            def max_size(self, file_object, size: int) -> bool:
                 """ Вернет булево условия: размер файла в байтах
-                    не более, чем значение value. """
-                return file_object.size <= value
+                    не более, чем значение size"""
+                return file_object.size <= size
 
             @__check_type
-            def min_size(self, file_object, value: int) -> bool:
+            def min_size(self, file_object, size: int) -> bool:
                 """ Вернет булево условия: размер файла в байтах
-                    не менее, чем значение value """
-                return file_object.size >= value
+                    не менее, чем значение size """
+                return file_object.size >= size
 
             @__check_type
             def contains_commonpaths(self, file_object,
@@ -120,11 +140,9 @@ class FileFilter:
                 Вернет булево условия: путь файла (свойство .path объекта
                 файла) не начинается ни с одного из путей в списке dirs.
                 """
-                return not bool(
-                        [dir_name for dir_name in dirs
-                         if self._is_path_prefix(file_object.path, dir_name)]
-                )
+                return not self.contains_commonpaths(file_object, dirs)
 
+            @__check_type
             def contains_basenames(self, file_object,
                     basenames: list[str]) -> bool:
                 """
@@ -136,6 +154,7 @@ class FileFilter:
                              if file_object.basename == basename]
                 )
 
+            @__check_type
             def exclude_basenames(self, file_object,
                     basenames: list[str]) -> bool:
                 """
@@ -143,10 +162,9 @@ class FileFilter:
                 .basename объекта файла) не совпадает ни с одним из тех,
                 что указаны в списке basenames.
                 """
-                return not bool([basename for basename in basenames
-                                 if file_object.basename == basename]
-                )
+                return not self.contains_basenames(file_object, basenames)
 
+            @__check_type
             def contains_filename_extensions(self, file_object,
                     filename_extensions: list[str]) -> bool:
                 """
@@ -160,24 +178,15 @@ class FileFilter:
                     ]
                 )
 
+            @__check_type
             def exclude_filename_extensions(self, file_object,
                     filename_extensions: list[str]) -> bool:
                 """
                 Вернет булево условия: расширение файла не совпадает ни с
                 одним из тех, что указаны в списке filename_extensions.
                 """
-                return not bool(
-                    [
-                        f_ext for f_ext in filename_extensions
-                        if os.path.splitext(file_object.basename)[1] == f_ext
-                    ]
-                )
-
-                # def max_modification_date(self, file_object,
-                    # value: datetime.datetime) -> bool:
-                # pass
-
-
+                return not self.contains_filename_extensions(file_object,
+                        filename_extensions)
 
 
         return Rules()

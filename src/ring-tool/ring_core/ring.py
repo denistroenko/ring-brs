@@ -217,7 +217,7 @@ class Ring:
         if not self.__out:
             return
 
-        for arg in *args:
+        for arg in args:
             # если переданный кортеж не имеет второго элемента
             if len(arg) == 1:
                 arg: tuple = (arg[0], self.InfoKeys.MESSAGE)
