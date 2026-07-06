@@ -1,6 +1,5 @@
 """
-Модуль содержит классы для реализации основной абстрактной идеи
-ядра ring.
+Модуль содержит классы для реализации основной абстрактной идеи ядра ring.
 """
 
 
@@ -8,12 +7,12 @@ import os
 import zipfile
 import functools
 import datetime
+import logging
 from copy import deepcopy
 from dataclasses import dataclass
-import logging
 from .human_format import format_bytes
-from . import messages
 from .disk_file import DiskFile
+from . import messages
 
 
 class BackupFile(DiskFile):
@@ -24,7 +23,7 @@ class BackupFile(DiskFile):
         DiskFile.__init__(self, path=path)
 
         self.__namelist = []            # список файлов в архиве
-        self.__calculated = False       # признак вычесленных данных
+        self.__calculated = False       # признак вычисленных данных
 
         self.__files_size = 0           # размер всех файлов без компрессии
         self.__files_compress_size = 0  # размер всех файлов с компрессией
@@ -34,7 +33,7 @@ class BackupFile(DiskFile):
     def __calculate(func) -> None:
         """
         Декоратор предварительно проверяет загружена ли информация о zip-файле.
-        Если нет - загружает, и только затем вызывает сл. функцию.
+        Если нет - загружает.
         """
         @functools.wraps(func)
         def wrapper(self, *args, **kwargs):

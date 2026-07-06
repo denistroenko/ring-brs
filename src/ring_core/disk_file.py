@@ -29,7 +29,7 @@ class DiskFile:
         # stat from os.stat
         self.__stat = os.stat(self.__path)
 
-        # date point for timedelta
+        # curent date point for timedelta
         self.__from_date = datetime.datetime.now()
 
     def update(self):
@@ -88,7 +88,7 @@ class DiskFile:
 
     @property
     def owner(self) -> str:
-        """Returns owner (login) of file."""
+        """Returns owner (login) of file. Returns empty str if error."""
         try:
             return getpwuid(self.__stat.st_uid).pw_name
         except KeyError:
@@ -108,7 +108,9 @@ class DiskFile:
                       from_date: datetime.datetime = None,
                       ) -> datetime.timedelta:
         """
-        Returns datetime.timedelta of from_date minus modification date of file
+        Returns datetime.timedelta of from_date minus modification date of
+        file. Use self.__from_date if from_date == None.
+
         """
         from_date = from_date if from_date else self.__from_date
 
