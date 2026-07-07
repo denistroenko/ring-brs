@@ -12,29 +12,27 @@ class FileFilter:
     Использование:
     ff = FileFilter()
     ff.add_rules(**kwargs)
-    ff.get_filtered(files_list)
+    ff.get_filtered(filenames)
+
+    get_objects: Если true - возвратит список экземпляров Diskfile,
+    если False - список строк с именами файлов (os.path.abspath).
 
     """
     def __init__(self):
-        self.__rules = []           # список кортежей [(rule_method, value),]
-                                    # rule_method - метод экземпляра Rules
+        self.__rules: [tuple] = [] # список кортежей [(rule_method, value),]
+                                   # rule_method - метод экземпляра Rules
         self.__files: [object] = []
 
-    def get_filtered(self,
-                     filenames: list[str],
-                     get_objects: bool=False, # Если true - возвратит список
-                                              # экземпляров Diskfile,
-                                              # если False = список строк с
-                                              # именами файлов (abspath)
-                     ) -> list[str] | list[object]:
+    def get_filtered(self, filenames: list[str], get_objects: bool=False
+            ) -> list[str] | list[object]:
         """
         Возвращает список имен файлов (абсолютных путей), отфильтрованный по
         установленным правилам.
         """
         # оставить только проверенные имена файлов (являются файлами)
-        checked_filenames = list(
-                filter(lambda filename: os.path.isfile(filename),filenames)
-        )
+        checked_filenames = list(filter(
+            lambda filename: os.path.isfile(filename), filenames
+        ))
 
         self.__files: list[object] = [
                 DiskFile(filename) for filename in checked_filenames
@@ -42,8 +40,8 @@ class FileFilter:
 
         for rule_method, value in self.__rules:
             self.__files = list(filter(
-                lambda file_object: rule_method(file_object, value),
-                self.__files
+                lambda file_object:
+                    rule_method(file_object, value), self.__files
             ))
 
         if get_objects:
@@ -174,37 +172,74 @@ class FileFilter:
                 filename_extensions)
 
     def add_rules(self,
-                 contains_filename_extensions: [str]=None,
-                 contains_basenames: [str]=None,
-                 #contains_commonpaths: [str]=None,
-                 #exclude_filename_extensions: [str]=None,
-                 #exclude_basenames: [str]=None,
-                 #exclude_commonpaths: [str]=None,
-                 #max_modification_date: datetime.datetime=None,
-                 #min_modification_date: datetime.datetime=None,
-                 #max_timedelta: datetime.timedelta=None,
-                 #min_timedelta: datetime.timedelta=None,
-                 max_size: int=None,
-                 min_size: int=None,
-                ):
+                  contains_filename_extensions: [str]=None,
+                  contains_basenames: [str]=None,
+                  contains_commonpaths: [str]=None,
+                  exclude_filename_extensions: [str]=None,
+                  exclude_basenames: [str]=None,
+                  exclude_commonpaths: [str]=None,
+                  max_modification_date: datetime.datetime=None,
+                  min_modification_date: datetime.datetime=None,
+                  max_timedelta: datetime.timedelta=None,
+                  min_timedelta: datetime.timedelta=None,
+                  max_size: int=None,
+                  min_size: int=None,
+                 ) -> None:
+        """Добавляет список правил для фильтрации файлов."""
+
         rules = self.__Rules()
 
         if contains_filename_extensions:
             self.__rules.append(
                 (rules.contains_filename_extensions,
-                contains_filename_extensions
+                 contains_filename_extensions)
             )
-        )
 
         if contains_basenames:
-            self.__rules.append((rules.contains_basenames,contains_basenames))
+            self.__rules.append(
+                (rules.contains_basenames, contains_basenames)
+            )
 
+        if contains_commonpaths:
+            self.__rules.append(
+                (rules.contains_commonpaths, contains_commonpaths)
+            )
 
+        if exclude_filename_extensions:
+            self.__rules.append(
+                (rules.contains_filename_extensions,
+                 contains_filename_extensions)
+            )
 
+        if exclude_basenames:
+            self.__rules.append(
+                (rules.exclude_basenames, exclude_basenames)
+            )
 
+        if exclude_commonpaths:
+            self.__rules.append(
+                (rules.exclude_commonpaths, exclude_commonpaths)
+            )
 
+        if max_modification_date:
+            self.__rules.append(
+                (rules.max_modification_date, max_modification_date)
+            )
 
+        if min_modification_date:
+            self.__rules.append(
+                (rules.min_modification_date, min_modification_date)
+            )
 
+        if max_timedelta:
+            self.__rules.append(
+                (rules.max_timedelta, max_timedelta)
+            )
+
+        if min_timedelta:
+            self.__rules.append(
+                (rules.min_timedelta, min_timedelta)
+            )
 
         if max_size:
             self.__rules.append((rules.max_size, max_size))
