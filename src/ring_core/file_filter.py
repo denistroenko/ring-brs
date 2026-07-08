@@ -177,18 +177,18 @@ class FileFilter:
                 filename_extensions)
 
     def add_rules(self,
-                  contains_filename_extensions: [str]=None,
-                  contains_basenames: [str]=None,
-                  contains_commonpaths: [str]=None,
-                  exclude_filename_extensions: [str]=None,
-                  exclude_basenames: [str]=None,
-                  exclude_commonpaths: [str]=None,
-                  max_modification_date: datetime.datetime=None,
-                  min_modification_date: datetime.datetime=None,
-                  max_timedelta: datetime.timedelta=None,
-                  min_timedelta: datetime.timedelta=None,
-                  max_size: int=None,
-                  min_size: int=None,
+                  contains_filename_extensions: [str]|None=None,
+                  contains_basenames: [str]|None=None,
+                  contains_commonpaths: [str]|None=None,
+                  exclude_filename_extensions: [str]|None=None,
+                  exclude_basenames: [str]|None=None,
+                  exclude_commonpaths: [str]|None=None,
+                  max_modification_date: datetime.datetime|None=None,
+                  min_modification_date: datetime.datetime|None=None,
+                  max_timedelta: datetime.timedelta|None=None,
+                  min_timedelta: datetime.timedelta|None=None,
+                  max_size: int|None=None,
+                  min_size: int|None=None,
                  ) -> None:
         """Добавляет список правил для фильтрации файлов."""
 

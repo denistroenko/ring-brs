@@ -16,7 +16,7 @@ def format_bytes(bytes: int,
         liter_len = 1
 
     # human sizes dict
-    sizes = {4: 'Tbytes', 3: 'Gbytes', 2: 'Mbytes', 1: 'Kbytes', 0: 'bytes'}
+    sizes = {4: 'TBytes', 3: 'GBytes', 2: 'MBytes', 1: 'KBytes', 0: 'Bytes'}
 
     # new space in human size
     space = bytes
