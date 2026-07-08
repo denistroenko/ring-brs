@@ -11,7 +11,7 @@ class FileFilter:
 
     Использование:
     ff = FileFilter()
-    ff.add_rules(**kwargs)
+    ff.add_rules(аргумент=значение,...)
     ff.get_filtered(filenames)
 
     get_objects: Если true - возвратит список экземпляров Diskfile,
@@ -112,9 +112,11 @@ class FileFilter:
             Вернет булево условия: путь файла (свойство .path объекта
             файла) начинается хотя бы с одного из путей в списке dirs.
             """
+            path = file_object.path
+
             return bool(
                 [dir_name for dir_name in dirs
-                if self._is_path_prefix(file_object.path, dir_name)]
+                 if self._is_path_prefix(path, dir_name)]
             )
 
         @__check_type
@@ -134,9 +136,11 @@ class FileFilter:
             .basename объекта файла) совпадает хотя бы с одним из тех,
             что указаны в списке basenames.
             """
+            file_basename = file_object.basename
+
             return bool(
                 [basename for basename in basenames
-                if file_object.basename == basename]
+                 if file_basename == basename]
             )
 
         @__check_type
@@ -156,9 +160,10 @@ class FileFilter:
             Вернет булево условия: расширение файла совпадает хотя бы с
             одним из тех, что указаны в списке filename_extensions.
             """
+            ext = os.path.splitext(file_object.basename)[1]
+
             return bool(
-                [f_ext for f_ext in filename_extensions
-                if os.path.splitext(file_object.basename)[1] == f_ext]
+                [f_ext for f_ext in filename_extensions if ext == f_ext]
             )
 
         @__check_type
@@ -187,62 +192,17 @@ class FileFilter:
                  ) -> None:
         """Добавляет список правил для фильтрации файлов."""
 
+        # Получить все параметры текущей функции, кроме self
+        params = locals()
+        params.__delitem__('self')
+
+        # экземпляр Rules с методами фильтрации
         rules = self.__Rules()
 
-        if contains_filename_extensions:
-            self.__rules.append(
-                (rules.contains_filename_extensions,
-                 contains_filename_extensions)
-            )
-
-        if contains_basenames:
-            self.__rules.append(
-                (rules.contains_basenames, contains_basenames)
-            )
-
-        if contains_commonpaths:
-            self.__rules.append(
-                (rules.contains_commonpaths, contains_commonpaths)
-            )
-
-        if exclude_filename_extensions:
-            self.__rules.append(
-                (rules.contains_filename_extensions,
-                 contains_filename_extensions)
-            )
-
-        if exclude_basenames:
-            self.__rules.append(
-                (rules.exclude_basenames, exclude_basenames)
-            )
-
-        if exclude_commonpaths:
-            self.__rules.append(
-                (rules.exclude_commonpaths, exclude_commonpaths)
-            )
-
-        if max_modification_date:
-            self.__rules.append(
-                (rules.max_modification_date, max_modification_date)
-            )
-
-        if min_modification_date:
-            self.__rules.append(
-                (rules.min_modification_date, min_modification_date)
-            )
-
-        if max_timedelta:
-            self.__rules.append(
-                (rules.max_timedelta, max_timedelta)
-            )
-
-        if min_timedelta:
-            self.__rules.append(
-                (rules.min_timedelta, min_timedelta)
-            )
-
-        if max_size:
-            self.__rules.append((rules.max_size, max_size))
-
-        if min_size:
-            self.__rules.append((rules.min_size, min_size))
+        # все параметры текущей функции перечислить, если параметр со значением
+        # - добавить в self.__rules кортеж, где первый элемент - одноименный
+        # прараметру функции метод rules, а второй - значение параметра функции
+        for key in params.keys():
+            value = params[key]
+            if value:
+                self.__rules.append((rules.__getattribute__(key), value))
